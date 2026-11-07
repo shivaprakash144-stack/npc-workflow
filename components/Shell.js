@@ -9,6 +9,7 @@ const ICONS = {
   enquiries: <path d="M21 11a8 8 0 1 0-3.3 6.5L21 19l-1-3.4A7.9 7.9 0 0 0 21 11ZM8 10h8M8 13h5" />,
   jobs: <path d="M4 7h16v13H4zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M4 12h16" />,
   customers: <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />,
+  inventory: <path d="M21 8v8a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.7l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8ZM3.3 7 12 12l8.7-5M12 22V12" />,
   production: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.5-2-3.5-2.4 1a7.5 7.5 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.5 7.5 0 0 0-2 1.2l-2.4-1-2 3.5 2 1.5a7.4 7.4 0 0 0 0 2.4l-2 1.5 2 3.5 2.4-1a7.5 7.5 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.5 7.5 0 0 0 2-1.2l2.4 1 2-3.5-2-1.5c.06-.4.1-.8.1-1.2Z" />,
 };
 
@@ -21,7 +22,8 @@ function tabsForRole(role) {
     { href: "/production", label: "Production", icon: "production" },
   ];
   if (role === "owner" || role === "manager") {
-    return [{ href: "/", label: "Dashboard", icon: "dashboard" }, ...base];
+    // Inventory sits last, after Production — admin (owner) and manager only
+    return [{ href: "/", label: "Dashboard", icon: "dashboard" }, ...base, { href: "/inventory", label: "Inventory", icon: "inventory" }];
   }
   return base;
 }
@@ -99,6 +101,7 @@ export default function Shell({ title, children, back }) {
               <MenuItem href="/jobs" onGo={() => setMenuOpen(false)}>Jobs</MenuItem>
               <MenuItem href="/customers" onGo={() => setMenuOpen(false)}>Customers</MenuItem>
               <MenuItem href="/production" onGo={() => setMenuOpen(false)}>Production</MenuItem>
+              <MenuItem href="/inventory" onGo={() => setMenuOpen(false)}>Inventory</MenuItem>
             </MenuGroup>
 
             <MenuGroup title="Reports">

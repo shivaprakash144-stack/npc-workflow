@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import { Field, Select } from "@/components/Field";
 import MachineWorkType from "@/components/MachineWorkType";
+import DateInput from "@/components/DateInput";
+import DateFilterActions from "@/components/DateFilterActions";
+import { downloadRowsAsExcel } from "@/lib/exportExcel";
 import { PRODUCTION_STATUS, PRODUCTION_UNITS } from "@/lib/options";
 import { stagePill, formatStamp } from "@/lib/status";
 
@@ -142,6 +145,29 @@ export default function ProductionPage() {
   const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const pageRows = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
+  // Excel export of exactly what the filters/chip currently show (all pages)
+  async function exportExcel() {
+    const rows = filtered.map((j) => ({
+      "Job ID": j.job_id,
+      "Order Date": String(j.order_date || "").slice(0, 10),
+      "Customer": j.customer_name,
+      "Mobile": j.mobile,
+      "Product": j.product_category || "",
+      "Quantity": j.quantity || "",
+      "Machine Type": j.machine_type || "",
+      "Work Type": j.work_type || "",
+      "Production Unit": j.production_unit || "",
+      "Production Status": j.production_status || "Not started",
+      "Order Status": j.order_status,
+      "Completed": j.production_complete ? "Yes" : "No",
+      "Priority": j.priority || "Normal",
+      "Delivery Date": j.delivery_date ? String(j.delivery_date).slice(0, 10) : "",
+      "Last Updated": j.updated_at ? formatStamp(j.updated_at) : "",
+      "Notes": j.notes || "",
+    }));
+    await downloadRowsAsExcel(rows, "Production", "NPC-Production");
+  }
+
   return (
     <Shell title="Production">
       {toast && <div className="toast">{toast}</div>}
@@ -155,12 +181,18 @@ export default function ProductionPage() {
         <div className="form-grid" style={{ marginTop: 10 }}>
           <div>
             <label className="f-label">From date (default: last 30 days)</label>
-            <input className="text-input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <DateInput value={from} onChange={setFrom} />
           </div>
           <div>
             <label className="f-label">To date</label>
-            <input className="text-input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <DateInput value={to} onChange={setTo} />
           </div>
+          <DateFilterActions
+            hasDates={!!(from || to)}
+            onClear={() => { setFrom(""); setTo(""); }}
+            onDownload={exportExcel}
+            canDownload={filtered.length > 0}
+          />
           <div className="full">
             <label className="f-label">Production unit</label>
             <select value={unit} onChange={(e) => setUnit(e.target.value)}>

@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import { Field, Select, Text, FileUpload, SelectWithOther } from "@/components/Field";
 import ProductCategoryType from "@/components/ProductCategoryType";
+import DateInput from "@/components/DateInput";
+import DateFilterActions from "@/components/DateFilterActions";
+import { downloadRowsAsExcel } from "@/lib/exportExcel";
 import { ENQUIRY_STATUS, YES_NO, DESIGNERS, PRIORITY, ENQUIRY_MODE } from "@/lib/options";
 import { formatStamp } from "@/lib/status";
 
@@ -148,6 +151,29 @@ export default function EnquiriesPage() {
   const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const pageRows = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
+  // Excel export of exactly what the filters currently show (all pages)
+  async function exportExcel() {
+    const rows = filtered.map((e) => ({
+      "Enquiry ID": e.enquiry_id,
+      "Created": String(e.created_at || "").slice(0, 10),
+      "Customer": e.customer_name,
+      "Mobile": e.mobile,
+      "Product Category": e.product_category || "",
+      "Product Type": e.product_type || "",
+      "Size / Material": e.size_material || "",
+      "Quantity": e.quantity || "",
+      "Design Required": e.design_required || "No",
+      "Estimated Price": e.est_price || "",
+      "Status": e.status,
+      "System (Designer)": e.designer_name || "",
+      "Priority": e.priority || "Normal",
+      "Enquiry Mode": e.enquiry_mode || "",
+      "Cancel Reason": e.cancel_reason || "",
+      "Last Updated": e.updated_at ? formatStamp(e.updated_at) : "",
+    }));
+    await downloadRowsAsExcel(rows, "Enquiries", "NPC-Enquiries");
+  }
+
   return (
     <Shell title="Enquiries">
       {toast && <div className="toast">{toast}</div>}
@@ -192,12 +218,18 @@ export default function EnquiriesPage() {
         <div className="form-grid" style={{ marginTop: 10 }}>
           <div>
             <label className="f-label">From date (default: last 30 days)</label>
-            <input className="text-input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+            <DateInput value={from} onChange={(v) => { setFrom(v); setPage(1); }} />
           </div>
           <div>
             <label className="f-label">To date</label>
-            <input className="text-input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+            <DateInput value={to} onChange={(v) => { setTo(v); setPage(1); }} />
           </div>
+          <DateFilterActions
+            hasDates={!!(from || to)}
+            onClear={() => { setFrom(""); setTo(""); setPage(1); }}
+            onDownload={exportExcel}
+            canDownload={filtered.length > 0}
+          />
           <div className="full">
             <label className="f-label">System (designer)</label>
             <select value={system} onChange={(e) => { setSystem(e.target.value); setPage(1); }}>

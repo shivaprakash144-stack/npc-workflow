@@ -6,6 +6,8 @@ import Shell from "@/components/Shell";
 import { Field, Select, Text, SelectWithOther } from "@/components/Field";
 import MachineWorkType from "@/components/MachineWorkType";
 import ProductCategoryType from "@/components/ProductCategoryType";
+import DateInput from "@/components/DateInput";
+import InventoryPicker from "@/components/InventoryPicker";
 import {
   DESIGN_STATUS, DESIGNERS, PRIORITY, PAYMENT, YES_NO,
   PRODUCTION_STATUS, DELIVERY_STATUS, PRODUCTION_UNITS, CANCEL_REASONS,
@@ -58,7 +60,7 @@ export default function JobDetailPage() {
     const data = await res.json();
     setBusy(false);
     if (!res.ok) return setError(data.error || "Could not save changes");
-    setJob((j) => ({ ...j, order_status: data.order_status, payment_status: data.payment_status, history: JSON.stringify(data.history || []) }));
+    setJob((j) => ({ ...j, order_status: data.order_status, payment_status: data.payment_status, history: JSON.stringify(data.history || []), inv_item_id: data.inv_item_id ?? null, inv_applied_item_id: data.inv_applied_item_id ?? null, inv_applied_qty: data.inv_applied_qty ?? 0 }));
     setToast(`Saved · status is now ${data.order_status}`);
     setTimeout(() => setToast(""), 2500);
   }
@@ -165,8 +167,14 @@ export default function JobDetailPage() {
               </div>
               <Field label="Quantity"><Text value={job.quantity} onChange={(v) => set("quantity", v)} inputMode="numeric" /></Field>
               <Field label="Size"><Text value={job.size_material} onChange={(v) => set("size_material", v)} placeholder="10x6 ft flex" /></Field>
+              <InventoryPicker
+                itemId={job.inv_item_id}
+                onChange={(id) => set("inv_item_id", id)}
+                qty={job.quantity}
+                appliedQty={Number(job.inv_applied_item_id) === Number(job.inv_item_id) ? Number(job.inv_applied_qty) || 0 : 0}
+              />
               <Field label="Design required"><Select value={job.design_required || "No"} onChange={(v) => set("design_required", v)} options={YES_NO} /></Field>
-              <Field label={["owner", "manager"].includes(role) ? "Delivery date" : "Delivery date (admin/manager only)"}><input className="text-input" type="date" value={job.delivery_date || ""} onChange={(e) => set("delivery_date", e.target.value)} disabled={!["owner", "manager"].includes(role)} /></Field>
+              <Field label={["owner", "manager"].includes(role) ? "Delivery date" : "Delivery date (admin/manager only)"}><DateInput value={job.delivery_date || ""} onChange={(v) => set("delivery_date", v)} disabled={!["owner", "manager"].includes(role)} /></Field>
               <Field label="Priority"><Select value={job.priority} onChange={(v) => set("priority", v)} options={PRIORITY} /></Field>
               <Field label="Notes" full><textarea rows={2} value={job.notes || ""} onChange={(e) => set("notes", e.target.value)} /></Field>
             </div>

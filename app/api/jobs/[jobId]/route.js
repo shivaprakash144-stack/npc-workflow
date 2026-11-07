@@ -4,6 +4,7 @@ import { sql, ensureSchema } from "@/lib/db";
 import { deriveOrderStatus, isValidMobile } from "@/lib/derive";
 import { entry, parseHistory, jobChanges } from "@/lib/history";
 import { sendOrderReadyWhatsApp, waConfigured } from "@/lib/whatsapp";
+import { reconcileJobStock, parseQty, toItemId } from "@/lib/inventory";
 // Google Sheet sync now runs once a day via /api/cron/sheet-sync (see vercel.json)
 // instead of on every save, to keep Neon network-transfer usage low.
 
@@ -83,6 +84,20 @@ export async function PATCH(req, { params }) {
       history.push(entry(s.user, `Delivery date: ${oldDate || "—"} → ${newDate || "—"}`));
     }
 
+    // Inventory: keep stock in step with this job card.
+    // Callers that don't send inv_item_id / quantity (e.g. the Jobs-list "Complete" button)
+    // leave the existing selection alone. A cancelled job gives its stock back.
+    const invItemId = b.inv_item_id !== undefined ? toItemId(b.inv_item_id) : toItemId(oldJ.inv_item_id);
+    const invQty = wantCancelled ? 0 : parseQty(b.quantity !== undefined ? b.quantity : oldJ.quantity);
+    let invApplied = { itemId: toItemId(oldJ.inv_applied_item_id), qty: Number(oldJ.inv_applied_qty) || 0 };
+    try {
+      const r = await reconcileJobStock(q, invApplied, { itemId: invItemId, qty: invQty });
+      invApplied = r.applied;
+      for (const t of r.entries) history.push(entry("system", t));
+    } catch {
+      history.push(entry("system", "Inventory update failed — check the balance in Inventory"));
+    }
+
     // Auto WhatsApp when the job just became Ready
     if (orderStatus === "Ready" && oldJ.order_status !== "Ready" && waConfigured()) {
       const wa = await sendOrderReadyWhatsApp({
@@ -107,12 +122,16 @@ export async function PATCH(req, { params }) {
       work_file_link=${String(b.work_file_link || "").trim().slice(0, 200)},
       delivery_status=${b.delivery_status || ""},
       production_complete=${prodComplete},
+      inv_item_id=${invItemId}, inv_applied_item_id=${invApplied.itemId}, inv_applied_qty=${invApplied.qty},
       review_done=${reviewDone},
       notes=${b.notes || ""},
       history=${JSON.stringify(history)},
       updated_at=now()
       WHERE job_id=${params.jobId}`;
-    return NextResponse.json({ ok: true, order_status: orderStatus, payment_status: payment, history });
+    return NextResponse.json({
+      ok: true, order_status: orderStatus, payment_status: payment, history,
+      inv_item_id: invItemId, inv_applied_item_id: invApplied.itemId, inv_applied_qty: invApplied.qty,
+    });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });
   }

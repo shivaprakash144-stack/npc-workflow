@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
+import DateInput from "@/components/DateInput";
+import DateFilterActions from "@/components/DateFilterActions";
+import { downloadRowsAsExcel } from "@/lib/exportExcel";
 import { ORDER_STATUS, DESIGNERS } from "@/lib/options";
 import { stagePill, formatStamp } from "@/lib/status";
 
@@ -153,6 +156,37 @@ export default function JobsPage() {
   const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const pageRows = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
+  // Excel export of exactly what the filters/chip currently show (all pages)
+  async function exportExcel() {
+    const rows = filtered.map((j) => ({
+      "Job ID": j.job_id,
+      "Order Date": (j.order_date || "").slice(0, 10),
+      "Customer": j.customer_name,
+      "Mobile": j.mobile,
+      "Product": j.product_category || "",
+      "Product Type": j.product_type || "",
+      "Size": j.size_material || "",
+      "Quantity": j.quantity || "",
+      "Work Type": j.work_type || "",
+      "Machine Type": j.machine_type || "",
+      "Designer": j.designer_name || "",
+      "Design Required": j.design_required || "No",
+      "Design Status": j.design_status || "",
+      "Production Unit": j.production_unit || "",
+      "Production Status": j.production_status || "",
+      "Delivery Status": j.delivery_status || "",
+      "Order Status": j.order_status,
+      "Priority": j.priority || "Normal",
+      "Delivery Date": j.delivery_date ? String(j.delivery_date).slice(0, 10) : "",
+      "Payment": (j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Pending",
+      "Google Review": j.order_status === "Delivered" ? (j.review_done ? "Done" : "Pending") : "",
+      "Cancel Reason": j.cancel_reason || "",
+      "Last Updated": j.updated_at ? formatStamp(j.updated_at) : "",
+      "Notes": j.notes || "",
+    }));
+    await downloadRowsAsExcel(rows, "Jobs", "NPC-Jobs");
+  }
+
   // ✓ Complete (same as Production page): marks production Ready + complete
   async function markComplete(e, j) {
     e.preventDefault();
@@ -189,12 +223,18 @@ export default function JobsPage() {
         <div className="form-grid" style={{ marginTop: 10 }}>
           <div>
             <label className="f-label">From date (default: last 30 days)</label>
-            <input className="text-input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <DateInput value={from} onChange={setFrom} />
           </div>
           <div>
             <label className="f-label">To date</label>
-            <input className="text-input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <DateInput value={to} onChange={setTo} />
           </div>
+          <DateFilterActions
+            hasDates={!!(from || to)}
+            onClear={() => { setFrom(""); setTo(""); }}
+            onDownload={exportExcel}
+            canDownload={filtered.length > 0}
+          />
           <div className="full">
             <label className="f-label">System (designer)</label>
             <select value={system} onChange={(e) => setSystem(e.target.value)}>

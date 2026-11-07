@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { Field, Select } from "@/components/Field";
 import Pie from "@/components/Pie";
+import DateInput from "@/components/DateInput";
+import DateFilterActions from "@/components/DateFilterActions";
 import { ORDER_STATUS, WORK_TYPES, MACHINE_TYPES } from "@/lib/options";
 import { stagePill, stageColorVar, formatStamp } from "@/lib/status";
 
@@ -290,8 +292,14 @@ function Dashboard() {
             </div>
             <div className="section-card" style={{ marginTop: 10 }}>
               <div className="form-grid">
-                <Field label="From date"><input className="text-input" type="date" value={rf.from} onChange={(e) => setRf((f) => ({ ...f, from: e.target.value }))} /></Field>
-                <Field label="To date"><input className="text-input" type="date" value={rf.to} onChange={(e) => setRf((f) => ({ ...f, to: e.target.value }))} /></Field>
+                <Field label="From date"><DateInput value={rf.from} onChange={(v) => setRf((f) => ({ ...f, from: v }))} /></Field>
+                <Field label="To date"><DateInput value={rf.to} onChange={(v) => setRf((f) => ({ ...f, to: v }))} /></Field>
+                <DateFilterActions
+                  hasDates={!!(rf.from || rf.to)}
+                  onClear={() => setRf((f) => ({ ...f, from: "", to: "" }))}
+                  onDownload={() => downloadExcel(reportRows, "NPC-Report")}
+                  canDownload={!!rf.from && reportRows.length > 0}
+                />
                 <Field label="Machine type"><Select value={rf.machine} onChange={(v) => setRf((f) => ({ ...f, machine: v }))} options={MACHINE_TYPES} /></Field>
                 <Field label="Work type"><Select value={rf.work} onChange={(v) => setRf((f) => ({ ...f, work: v }))} options={WORK_TYPES} /></Field>
                 <Field label="Order status" full><Select value={rf.status} onChange={(v) => setRf((f) => ({ ...f, status: v }))} options={["All", ...ORDER_STATUS]} /></Field>

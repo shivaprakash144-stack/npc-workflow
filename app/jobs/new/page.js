@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { Field, Select, Text, MultiSelect } from "@/components/Field";
 import ProductCategoryType from "@/components/ProductCategoryType";
+import DateInput from "@/components/DateInput";
+import InventoryPicker from "@/components/InventoryPicker";
 import { PRIORITY, WORK_TYPES, PAYMENT, DESIGNERS, YES_NO } from "@/lib/options";
 
 function NewJobForm() {
@@ -17,7 +19,7 @@ function NewJobForm() {
     enquiry_id: enquiryId, customer_name: preName, mobile: preMobile,
     product_category: "", product_type: "", size_material: "", work_type: "", quantity: "",
     payment_status: "No", delivery_date: "", priority: "Normal",
-    designer_name: "", design_required: "No", notes: "",
+    designer_name: "", design_required: "No", notes: "", inv_item_id: null,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -89,11 +91,12 @@ function NewJobForm() {
               onChange={(c, t) => setForm((f) => ({ ...f, product_category: c, product_type: t }))}
             />
           </div>
+          <InventoryPicker itemId={form.inv_item_id} onChange={(id) => set("inv_item_id", id)} qty={form.quantity} />
           <Field label="Work type (select one or more)" full><MultiSelect value={form.work_type} onChange={(v) => set("work_type", v)} options={WORK_TYPES} placeholder="Tap to select work types" /></Field>
           <Field label="Design required"><Select value={form.design_required} onChange={(v) => set("design_required", v)} options={YES_NO} /></Field>
           <Field label="System (designer)"><Select value={form.designer_name} onChange={(v) => set("designer_name", v)} options={DESIGNERS} /></Field>
           <Field label="Payment status"><Select value={form.payment_status} onChange={(v) => set("payment_status", v)} options={PAYMENT} /></Field>
-          <Field label="Delivery date *"><input className="text-input" type="date" value={form.delivery_date} onChange={(e) => set("delivery_date", e.target.value)} /></Field>
+          <Field label="Delivery date *"><DateInput value={form.delivery_date} onChange={(v) => set("delivery_date", v)} /></Field>
           <Field label="Priority"><Select value={form.priority} onChange={(v) => set("priority", v)} options={PRIORITY} /></Field>
           <Field label="Notes" full><textarea rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Matte lamination, LED backlit…" /></Field>
         </div>

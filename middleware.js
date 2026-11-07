@@ -37,6 +37,10 @@ export async function middleware(req) {
   if (pathname === "/" && !["owner", "manager"].includes(role)) {
     return NextResponse.redirect(new URL(homeFor(role), req.url));
   }
+  // Inventory is owner (admin) and manager only
+  if (pathname.startsWith("/inventory") && !["owner", "manager"].includes(role)) {
+    return NextResponse.redirect(new URL(homeFor(role), req.url));
+  }
   // User accounts is owner only
   if (pathname === "/users" && role !== "owner") {
     return NextResponse.redirect(new URL(homeFor(role), req.url));
@@ -45,5 +49,5 @@ export async function middleware(req) {
 }
 
 export const config = {
-  matcher: ["/", "/users", "/jobs/:path*", "/enquiries/:path*", "/customers", "/production", "/login"],
+  matcher: ["/", "/users", "/jobs/:path*", "/enquiries/:path*", "/customers", "/production", "/inventory/:path*", "/login"],
 };
