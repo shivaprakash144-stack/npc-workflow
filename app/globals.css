@@ -512,3 +512,18 @@ button.stat-card:hover { box-shadow: 0 4px 10px rgba(23,23,28,0.08), 0 14px 34px
 .brand-center { display: flex; align-items: center; gap: 10px; justify-content: center; }
 .login-center { text-align: center; }
 .login-center .login-brand { margin: 0 auto; }
+
+/* ---- Read-only (viewer) role: hide/lock every edit control ---- */
+body[data-role="viewer"] .btn-primary:not(.keep-ro),
+body[data-role="viewer"] .btn-secondary:not(.keep-ro),
+body[data-role="viewer"] .fab,
+body[data-role="viewer"] .edit-only {
+  display: none !important;
+}
+main[data-lock] input,
+main[data-lock] select,
+main[data-lock] textarea,
+main[data-lock] [role="button"] {
+  pointer-events: none;
+  opacity: 0.85;
+}

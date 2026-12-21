@@ -288,7 +288,7 @@ export default function JobsPage() {
                 )}
                 {canComplete && (
                   <span
-                    className="btn-ghost"
+                    className="btn-ghost edit-only"
                     role="button"
                     style={{ display: "inline-block", borderColor: "var(--ink)", fontWeight: 700, opacity: busyId === j.job_id ? 0.5 : 1 }}
                     onClick={(e) => busyId ? e.preventDefault() : markComplete(e, j)}

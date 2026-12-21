@@ -146,7 +146,7 @@ export default function InventoryPage() {
                 <div className="row-sub">{it.size ? `Size ${it.size}` : "No size"}</div>
                 {it.updated_at && <div className="row-sub">Last updated {formatStamp(it.updated_at)}</div>}
                 <div className="btn-row" style={{ marginTop: 10 }}>
-                  <button className="btn-ghost" onClick={() => startEdit(it)}>Edit</button>
+                  <button className="btn-ghost edit-only" onClick={() => startEdit(it)}>Edit</button>
                 </div>
               </>
             )}

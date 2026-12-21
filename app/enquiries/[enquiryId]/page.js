@@ -89,7 +89,7 @@ export default function EnquiryDetailPage() {
               )}
               {enquiry.status !== "Cancelled" && (
                 <div className="btn-row" style={{ marginTop: 12 }}>
-                  <Link className="btn-ghost" style={{ textAlign: "center" }} href={`/jobs/new?enquiry=${enquiry.enquiry_id}`}>Convert to job →</Link>
+                  <Link className="btn-ghost edit-only" style={{ textAlign: "center" }} href={`/jobs/new?enquiry=${enquiry.enquiry_id}`}>Convert to job →</Link>
                 </div>
               )}
             </div>

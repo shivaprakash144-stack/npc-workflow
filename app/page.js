@@ -352,8 +352,8 @@ function Dashboard() {
                   )}
                 </div>
               )}
-              <button className="btn-primary" onClick={() => downloadExcel(reportRows, "NPC-Report")} disabled={reportRows.length === 0}>Download Excel report (filtered)</button>
-              <button className="btn-secondary" onClick={() => downloadExcel(jobs || [], "NPC-All-Job-Cards")} disabled={(jobs || []).length === 0}>Download ALL job cards (Excel)</button>
+              <button className="btn-primary keep-ro" onClick={() => downloadExcel(reportRows, "NPC-Report")} disabled={reportRows.length === 0}>Download Excel report (filtered)</button>
+              <button className="btn-secondary keep-ro" onClick={() => downloadExcel(jobs || [], "NPC-All-Job-Cards")} disabled={(jobs || []).length === 0}>Download ALL job cards (Excel)</button>
               </>
               )}
             </div>

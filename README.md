@@ -92,3 +92,9 @@ npm run dev
 - One active login per user: signing in on a new device signs the user out everywhere else.
 - Jobs: "System (designer)" filter added. Enquiries: search bar for duplicate checking.
 - Live Google Sheet mirror (optional): every job create/update rewrites the "Jobs" tab in your sheet. Setup: create a Google Sheet with a tab named "Jobs"; create/reuse a service account with Google Sheets API enabled (see section 2 of this README's original guide); share the sheet with the service account email as **Editor**; add GOOGLE_SHEET_ID, GOOGLE_SERVICE_ACCOUNT_EMAIL, GOOGLE_PRIVATE_KEY (and optional GOOGLE_SHEET_TAB=Jobs) in Vercel; redeploy.
+
+## Read-only role (`viewer`)
+
+- Add a user with role `viewer` (Menu → User accounts, or `STAFF_USERS` like `guest:Pass5:viewer`).
+- Sees everything owner/manager sees (Dashboard, Reports, Enquiries, Jobs, Customers, Production, activity history) and can download Excel reports.
+- Cannot create, edit, complete, cancel or upload anything: every non-GET `/api` request from a viewer is rejected with 403 in `middleware.js`, and edit buttons are hidden/locked in the UI. No access to User accounts.

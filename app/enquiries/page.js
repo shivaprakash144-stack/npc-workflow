@@ -267,7 +267,7 @@ export default function EnquiriesPage() {
             {e.status !== "Cancelled" && (
               <div className="btn-row" style={{ marginTop: 10 }}>
                 <span
-                  className="btn-ghost"
+                  className="btn-ghost edit-only"
                   role="button"
                   style={{ display: "inline-block", textAlign: "center" }}
                   onClick={(ev) => { ev.preventDefault(); router.push(`/jobs/new?enquiry=${e.enquiry_id}`); }}

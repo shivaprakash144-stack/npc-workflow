@@ -5,17 +5,17 @@ import { sql, ensureSchema } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 // Inventory management: owner (admin) and manager only.
-async function guard() {
+async function guard(readOnlyOk = false) {
   const s = await requireSession();
   if (!s) return { err: NextResponse.json({ error: "Not signed in" }, { status: 401 }) };
-  if (!["owner", "manager"].includes(s.role)) return { err: NextResponse.json({ error: "Only the admin or manager can use Inventory" }, { status: 403 }) };
+  if (!(["owner", "manager"].includes(s.role) || (readOnlyOk && s.role === "viewer"))) return { err: NextResponse.json({ error: "Only the admin or manager can use Inventory" }, { status: 403 }) };
   return { s };
 }
 
 const shape = (r) => ({ id: r.id, material: r.material, size: r.size, quantity: Number(r.quantity), updated_at: r.updated_at });
 
 export async function GET() {
-  const g = await guard();
+  const g = await guard(true); // viewer (read-only) may look, never change
   if (g.err) return g.err;
   try {
     await ensureSchema();

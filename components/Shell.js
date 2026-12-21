@@ -21,7 +21,7 @@ function tabsForRole(role) {
     { href: "/customers", label: "Customers", icon: "customers" },
     { href: "/production", label: "Production", icon: "production" },
   ];
-  if (role === "owner" || role === "manager") {
+  if (role === "owner" || role === "manager" || role === "viewer") {
     // Inventory sits last, after Production — admin (owner) and manager only
     return [{ href: "/", label: "Dashboard", icon: "dashboard" }, ...base, { href: "/inventory", label: "Inventory", icon: "inventory" }];
   }
@@ -39,6 +39,14 @@ export default function Shell({ title, children, back }) {
     if (m) setRole(m[1]);
   }, []);
 
+  // Read-only accounts: flag the page so CSS hides/locks every edit control
+  // (the server independently rejects all writes for this role).
+  useEffect(() => {
+    if (role !== "viewer") return;
+    document.body.dataset.role = "viewer";
+    return () => { delete document.body.dataset.role; };
+  }, [role]);
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/login");
@@ -54,7 +62,7 @@ export default function Shell({ title, children, back }) {
           <div className="tb-left">
             {back ? (
               <Link href={back} className="btn-ghost">← Back</Link>
-            ) : pathname === "/" && ["owner", "manager"].includes(role) ? (
+            ) : pathname === "/" && ["owner", "manager", "viewer"].includes(role) ? (
               <button className="btn-ghost" aria-label="Open menu" onClick={() => setMenuOpen(true)} style={{ fontSize: 18, lineHeight: 1, padding: "8px 12px" }}>☰</button>
             ) : null}
           </div>
@@ -85,15 +93,17 @@ export default function Shell({ title, children, back }) {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 18px", borderBottom: "1px solid var(--line)" }}>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 16 }}>Menu</div>
-                <div className="muted" style={{ fontSize: 12 }}>Signed in as {role === "owner" ? "admin" : role}</div>
+                <div className="muted" style={{ fontSize: 12 }}>Signed in as {role === "owner" ? "admin" : role === "viewer" ? "read-only" : role}</div>
               </div>
               <button className="btn-ghost" aria-label="Close menu" onClick={() => setMenuOpen(false)}>✕</button>
             </div>
 
-            <MenuGroup title="Quick actions">
-              <MenuItem href="/jobs/new" onGo={() => setMenuOpen(false)}>+ New job card</MenuItem>
-              <MenuItem href="/enquiries" onGo={() => setMenuOpen(false)}>+ New enquiry</MenuItem>
-            </MenuGroup>
+            {role !== "viewer" && (
+              <MenuGroup title="Quick actions">
+                <MenuItem href="/jobs/new" onGo={() => setMenuOpen(false)}>+ New job card</MenuItem>
+                <MenuItem href="/enquiries" onGo={() => setMenuOpen(false)}>+ New enquiry</MenuItem>
+              </MenuGroup>
+            )}
 
             <MenuGroup title="Sections">
               <MenuItem href="/" onGo={() => setMenuOpen(false)}>Dashboard</MenuItem>
@@ -125,7 +135,7 @@ export default function Shell({ title, children, back }) {
           </nav>
         </div>
       )}
-      <main className="shell">{children}</main>
+      <main className="shell" data-lock={role === "viewer" && /^\/(jobs|enquiries)\/[^/]+$/.test(pathname) ? "1" : undefined}>{children}</main>
       <nav className="tabbar" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
         {tabs.map((t) => {
           const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href);

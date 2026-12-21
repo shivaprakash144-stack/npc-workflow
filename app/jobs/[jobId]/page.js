@@ -209,10 +209,10 @@ export default function JobDetailPage() {
               {job.production_complete ? (
                 <p className="muted">
                   <span className="pill pill-key">Production complete</span>{" "}
-                  <button className="btn-ghost" style={{ marginLeft: 8 }} onClick={() => { set("production_complete", false); }}>Reopen in production</button>
+                  <button className="btn-ghost edit-only" style={{ marginLeft: 8 }} onClick={() => { set("production_complete", false); }}>Reopen in production</button>
                 </p>
               ) : (
-                <button className="btn-ghost" onClick={() => { set("production_complete", true); }}>Mark production complete</button>
+                <button className="btn-ghost edit-only" onClick={() => { set("production_complete", true); }}>Mark production complete</button>
               )}
             </div>
           </section>

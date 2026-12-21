@@ -205,7 +205,7 @@ export default function CustomersPage() {
             </div>
           )}
 
-          <button className="btn-secondary" style={{ marginTop: 16 }} onClick={downloadReport} disabled={filtered.length === 0}>Download customer report (Excel)</button>
+          <button className="btn-secondary keep-ro" style={{ marginTop: 16 }} onClick={downloadReport} disabled={filtered.length === 0}>Download customer report (Excel)</button>
         </section>
       )}
     </Shell>

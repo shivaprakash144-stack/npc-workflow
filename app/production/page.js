@@ -256,8 +256,8 @@ export default function ProductionPage() {
                 </>
               ) : !j.production_complete ? (
                 <div className="btn-row" style={{ marginTop: 10 }}>
-                  <button className="btn-ghost" onClick={() => openJob(j)}>Update production</button>
-                  <button className="btn-ghost" style={{ borderColor: "var(--ink)", fontWeight: 700 }} onClick={() => markComplete(j)} disabled={busy}>✓ Complete</button>
+                  <button className="btn-ghost edit-only" onClick={() => openJob(j)}>Update production</button>
+                  <button className="btn-ghost edit-only" style={{ borderColor: "var(--ink)", fontWeight: 700 }} onClick={() => markComplete(j)} disabled={busy}>✓ Complete</button>
                 </div>
               ) : null}
             </div>

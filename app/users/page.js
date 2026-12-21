@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import { Field, Select, Text } from "@/components/Field";
 
-const ROLES = ["owner", "manager", "staff", "production"];
-const ROLE_LABEL = { owner: "Owner", manager: "Manager", staff: "Staff", production: "Production" };
+const ROLES = ["owner", "manager", "staff", "production", "viewer"];
+const ROLE_LABEL = { owner: "Owner", manager: "Manager", staff: "Staff", production: "Production", viewer: "Read-only" };
 
 export default function UsersPage() {
   const router = useRouter();
