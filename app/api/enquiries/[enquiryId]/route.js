@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
+import { sessionBranch } from "@/lib/branches";
 import { sql, ensureSchema } from "@/lib/db";
 import { isValidMobile } from "@/lib/derive";
 import { entry, parseHistory, enquiryChanges } from "@/lib/history";
@@ -21,7 +22,7 @@ export async function GET(_req, { params }) {
   try {
     await ensureSchema();
     const q = sql();
-    const rows = await q`SELECT * FROM enquiries WHERE enquiry_id=${params.enquiryId}`;
+    const rows = await q`SELECT * FROM enquiries WHERE enquiry_id=${params.enquiryId} AND branch=${sessionBranch(g.s)}`;
     if (!rows.length) return NextResponse.json({ error: "Enquiry not found" }, { status: 404 });
     return NextResponse.json({ enquiry: rows[0] });
   } catch (e) {
@@ -39,7 +40,7 @@ export async function PATCH(req, { params }) {
     if (!isValidMobile(b.mobile)) return NextResponse.json({ error: "Mobile number must be exactly 10 digits" }, { status: 400 });
 
     const q = sql();
-    const rows = await q`SELECT * FROM enquiries WHERE enquiry_id=${params.enquiryId}`;
+    const rows = await q`SELECT * FROM enquiries WHERE enquiry_id=${params.enquiryId} AND branch=${sessionBranch(g.s)}`;
     if (!rows.length) return NextResponse.json({ error: "Enquiry not found" }, { status: 404 });
     const oldE = rows[0];
 

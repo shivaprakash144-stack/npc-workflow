@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
+import { sessionBranch } from "@/lib/branches";
 import { checkPayment } from "@/lib/payment";
 import { recordPayment } from "@/lib/paymentsServer";
 import { sql, ensureSchema, nextJobId } from "@/lib/db";
@@ -18,7 +19,7 @@ export async function GET() {
   try {
     await ensureSchema();
     const q = sql();
-    const jobs = await q`SELECT job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, bill_type, advance_paid, payment_mode, payment_ref, order_date, delivery_date, priority, order_status, design_status, designer_name, design_required, production_unit, machine_type, production_status, delivery_status, work_type, production_complete, review_done, cancel_reason, notes, created_at, updated_at FROM jobs ORDER BY created_at DESC`;
+    const jobs = await q`SELECT job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, bill_type, advance_paid, payment_mode, payment_ref, order_date, delivery_date, priority, order_status, design_status, designer_name, design_required, production_unit, machine_type, production_status, delivery_status, work_type, production_complete, review_done, cancel_reason, notes, branch, created_at, updated_at FROM jobs WHERE branch=${sessionBranch(s)} ORDER BY created_at DESC`;
     return NextResponse.json({ jobs, syncedAt: new Date().toISOString() });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });
@@ -45,12 +46,12 @@ export async function POST(req) {
     const historyList = [entry(s.user, "Job created")];
     const q = sql();
     for (let attempt = 0; attempt < 3; attempt++) {
-      const id = await nextJobId(q);
+      const id = await nextJobId(q, sessionBranch(s));
       try {
-        await q`INSERT INTO jobs (job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, bill_type, delivery_date, priority, order_status, work_type, designer_name, design_required, production_unit, notes, history, production_complete, inv_item_id)
-          VALUES (${id}, ${b.enquiry_id || ""}, ${b.customer_name.trim()}, ${String(b.mobile).trim()}, ${String(b.product_category || "").trim()}, ${b.product_type || ""}, ${b.size_material || ""}, ${b.quantity}, ${payment}, ${pay.total}, ${pay.billType}, ${b.delivery_date}, ${b.priority || "Normal"}, 'Design Pending', ${b.work_type || ""}, ${b.designer_name || ""}, ${b.design_required || "No"}, ${b.production_unit || ""}, ${b.notes || ""}, ${JSON.stringify(historyList)}, false, ${invItemId})`;
+        await q`INSERT INTO jobs (job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, bill_type, delivery_date, priority, order_status, work_type, designer_name, design_required, production_unit, notes, history, production_complete, inv_item_id, branch)
+          VALUES (${id}, ${b.enquiry_id || ""}, ${b.customer_name.trim()}, ${String(b.mobile).trim()}, ${String(b.product_category || "").trim()}, ${b.product_type || ""}, ${b.size_material || ""}, ${b.quantity}, ${payment}, ${pay.total}, ${pay.billType}, ${b.delivery_date}, ${b.priority || "Normal"}, 'Design Pending', ${b.work_type || ""}, ${b.designer_name || ""}, ${b.design_required || "No"}, ${b.production_unit || ""}, ${b.notes || ""}, ${JSON.stringify(historyList)}, false, ${invItemId}, ${sessionBranch(s)})`;
         if (b.enquiry_id) {
-          await q`UPDATE enquiries SET status='Confirmed' WHERE enquiry_id=${b.enquiry_id}`;
+          await q`UPDATE enquiries SET status='Confirmed' WHERE enquiry_id=${b.enquiry_id} AND branch=${sessionBranch(s)}`;
         }
         // Take the job's quantity out of the chosen inventory item
         if (invItemId) {

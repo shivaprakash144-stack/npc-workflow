@@ -4,6 +4,15 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import { Field, Select, Text } from "@/components/Field";
+import { BRANCHES, branchName, canSeeAllBranches } from "@/lib/branches";
+
+function BranchSelect({ value, onChange }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+    </select>
+  );
+}
 
 const ROLES = ["owner", "manager", "staff", "production", "viewer"];
 const ROLE_LABEL = { owner: "Owner", manager: "Manager", staff: "Staff", production: "Production", viewer: "Read-only" };
@@ -64,7 +73,7 @@ export default function UsersPage() {
                 <div>
                   <div className="row-title">{u.username}</div>
                   <div className="row-sub">
-                    {ROLE_LABEL[u.role] || u.role}{!u.active ? " · Deactivated" : ""}
+                    {ROLE_LABEL[u.role] || u.role} · {canSeeAllBranches(u.role) ? "All branches" : branchName(u.branch)}{!u.active ? " · Deactivated" : ""}
                   </div>
                 </div>
                 <button className="btn-ghost" onClick={() => setEditUser(u.username)}>Edit</button>
@@ -116,6 +125,7 @@ function NewUserModal({ onClose, onDone }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("staff");
+  const [branch, setBranch] = useState("b1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -126,7 +136,7 @@ function NewUserModal({ onClose, onDone }) {
       const res = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password, role }),
+        body: JSON.stringify({ username, password, role, branch }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || "Could not create user"); setBusy(false); return; }
@@ -152,6 +162,13 @@ function NewUserModal({ onClose, onDone }) {
       <Field label="Role">
         <Select value={role} onChange={setRole} options={ROLES} />
       </Field>
+      {canSeeAllBranches(role) ? (
+        <div className="row-sub" style={{ marginTop: 10 }}>Owner and read-only logins can open all three branches.</div>
+      ) : (
+        <div style={{ marginTop: 12 }}>
+          <Field label="Branch"><BranchSelect value={branch} onChange={setBranch} /></Field>
+        </div>
+      )}
       {error && <div className="alert alert-error" style={{ marginTop: 8 }}>{error}</div>}
       <button className="btn-primary" style={{ marginTop: 14, width: "100%" }} onClick={submit} disabled={busy}>
         {busy ? "Adding…" : "Add user"}
@@ -163,6 +180,7 @@ function NewUserModal({ onClose, onDone }) {
 function EditUserModal({ username, onClose, onDone }) {
   const [user, setUser] = useState(null);
   const [role, setRole] = useState("staff");
+  const [branch, setBranch] = useState("b1");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -173,7 +191,7 @@ function EditUserModal({ username, onClose, onDone }) {
         const res = await fetch("/api/users", { cache: "no-store" });
         const data = await res.json();
         const found = (data.users || []).find((u) => u.username === username);
-        if (found) { setUser(found); setRole(found.role); }
+        if (found) { setUser(found); setRole(found.role); setBranch(found.branch || "b1"); }
       } catch {}
     })();
   }, [username]);
@@ -232,6 +250,20 @@ function EditUserModal({ username, onClose, onDone }) {
       >
         Save role
       </button>
+
+      {!canSeeAllBranches(user.role) && (
+        <>
+          <Field label="Branch"><BranchSelect value={branch} onChange={setBranch} /></Field>
+          <button
+            className="btn-ghost"
+            style={{ marginBottom: 14, marginTop: 8 }}
+            onClick={() => patch({ branch }, `Moved to ${branchName(branch)} — they must sign in again`)}
+            disabled={busy || branch === (user.branch || "b1")}
+          >
+            Save branch
+          </button>
+        </>
+      )}
 
       <Field label="Set a new password">
         <Text value={password} onChange={setPassword} type="password" placeholder="At least 6 characters" />

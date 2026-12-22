@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
+import { sessionBranch } from "@/lib/branches";
 import { sql, ensureSchema } from "@/lib/db";
 import { checkNewPayment } from "@/lib/payment";
 import { listPayments, recordPayment, removePayment } from "@/lib/paymentsServer";
 
 export const dynamic = "force-dynamic";
 
-const business = () => ({
-  name: process.env.BUSINESS_NAME || "NPC – New Print Creations",
-  address: process.env.BUSINESS_ADDRESS || "",
-  phone: process.env.BUSINESS_PHONE || "",
-  gstin: process.env.BUSINESS_GSTIN || "",
-});
+import { businessFor } from "@/lib/branches";
+
+// The job must belong to the signed-in branch.
+async function ownJob(q, jobId, s) {
+  const r = await q`SELECT job_id FROM jobs WHERE job_id=${jobId} AND branch=${sessionBranch(s)}`;
+  return r.length > 0;
+}
 
 async function guard() {
   const s = await requireSession();
@@ -26,7 +28,8 @@ export async function GET(_req, { params }) {
   try {
     await ensureSchema();
     const q = sql();
-    return NextResponse.json({ payments: await listPayments(q, params.jobId), business: business() });
+    if (!(await ownJob(q, params.jobId, g.s))) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    return NextResponse.json({ payments: await listPayments(q, params.jobId), business: businessFor(sessionBranch(g.s)) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });
   }
@@ -40,7 +43,7 @@ export async function POST(req, { params }) {
     await ensureSchema();
     const b = await req.json();
     const q = sql();
-    const jr = await q`SELECT total_amount, bill_type FROM jobs WHERE job_id=${params.jobId}`;
+    const jr = await q`SELECT total_amount, bill_type FROM jobs WHERE job_id=${params.jobId} AND branch=${sessionBranch(g.s)}`;
     if (!jr.length) return NextResponse.json({ error: "Job not found" }, { status: 404 });
     const sum = await q`SELECT COALESCE(SUM(amount),0) AS paid FROM payments WHERE job_id=${params.jobId}`;
     const chk = checkNewPayment(b, jr[0], Number(sum[0].paid));
@@ -68,6 +71,7 @@ export async function DELETE(req, { params }) {
     const id = Number(new URL(req.url).searchParams.get("id"));
     if (!Number.isInteger(id)) return NextResponse.json({ error: "Payment id required" }, { status: 400 });
     const q = sql();
+    if (!(await ownJob(q, params.jobId, g.s))) return NextResponse.json({ error: "Job not found" }, { status: 404 });
     const r = await removePayment(q, params.jobId, id, g.s.user);
     return NextResponse.json({
       ok: true, payments: await listPayments(q, params.jobId),

@@ -220,7 +220,7 @@ function Dashboard() {
                     border: drill === key ? "2px solid var(--ink)" : "1px solid var(--line)",
                   }}
                 >
-                  <div className="stat-num" style={{ textDecoration: "underline", textDecorationThickness: 2, textUnderlineOffset: 4 }}>
+                  <div className="stat-num">
                     {counts[key]}
                   </div>
                   <div className="stat-label">{d.label}</div>

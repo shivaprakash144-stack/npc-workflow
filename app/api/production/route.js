@@ -1,6 +1,7 @@
 // Production team endpoint: production-relevant details only.
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
+import { sessionBranch } from "@/lib/branches";
 import { sql, ensureSchema } from "@/lib/db";
 import { deriveOrderStatus } from "@/lib/derive";
 import { entry, parseHistory } from "@/lib/history";
@@ -29,7 +30,7 @@ export async function GET() {
     // Completed jobs are included so the page can show a "Completed" list; the client filters.
     let jobs = await q`SELECT job_id, customer_name, mobile, product_category, quantity, order_date, delivery_date, priority, order_status, design_status, machine_type, work_type, production_status, production_unit, production_complete, notes, created_at, updated_at
       FROM jobs
-      WHERE order_status NOT IN ('Cancelled', 'Design Pending', 'Design Approval')
+      WHERE branch=${sessionBranch(s)} AND order_status NOT IN ('Cancelled', 'Design Pending', 'Design Approval')
       ORDER BY created_at DESC`;
     const unit = unitForUser(s);
     if (unit) jobs = jobs.filter((j) => (j.production_unit || "") === unit);
@@ -47,7 +48,7 @@ export async function PATCH(req) {
     const b = await req.json();
     if (!b.job_id) return NextResponse.json({ error: "job_id is required" }, { status: 400 });
     const q = sql();
-    const rows = await q`SELECT * FROM jobs WHERE job_id=${b.job_id}`;
+    const rows = await q`SELECT * FROM jobs WHERE job_id=${b.job_id} AND branch=${sessionBranch(s)}`;
     if (!rows.length) return NextResponse.json({ error: "Job not found" }, { status: 404 });
     const j = rows[0];
 

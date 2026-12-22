@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { checkCredentials, createSessionToken, SESSION_COOKIE, ROLE_COOKIE } from "@/lib/auth";
+import { checkCredentials, createSessionToken, setSessionCookie, setUiCookies } from "@/lib/auth";
 import { sql, ensureSchema } from "@/lib/db";
+import { BRANCH_IDS, branchName, canSeeAllBranches } from "@/lib/branches";
 import { randomUUID } from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ const attempts = new Map();
 
 export async function POST(req) {
   try {
-    const { username, password } = await req.json();
+    const { username, password, branch } = await req.json();
     const key = String(username || "").toLowerCase();
     const now = Date.now();
     const recent = (attempts.get(key) || []).filter((t) => now - t < 10 * 60 * 1000);
@@ -21,6 +22,13 @@ export async function POST(req) {
       attempts.set(key, recent);
       return NextResponse.json({ error: "Wrong username or password" }, { status: 401 });
     }
+    // Owner / read-only viewer may open any branch; everyone else only their own.
+    const wanted = BRANCH_IDS.includes(branch) ? branch : found.branch;
+    if (!canSeeAllBranches(found.role) && wanted !== found.branch) {
+      return NextResponse.json({ error: `This login belongs to ${branchName(found.branch)}. Choose ${branchName(found.branch)} on the first screen.` }, { status: 403 });
+    }
+    const active = canSeeAllBranches(found.role) ? wanted : found.branch;
+
     // One active login per user: registering this device signs out any other device
     const jti = randomUUID();
     try {
@@ -29,17 +37,10 @@ export async function POST(req) {
       await q`INSERT INTO sessions (username, token_id, created_at) VALUES (${found.user}, ${jti}, now())
         ON CONFLICT (username) DO UPDATE SET token_id=${jti}, created_at=now()`;
     } catch {}
-    const token = await createSessionToken(found.user, found.role, jti);
-    const res = NextResponse.json({ ok: true, user: found.user, role: found.role });
-    res.cookies.set(SESSION_COOKIE, token, {
-      httpOnly: true, secure: process.env.NODE_ENV === "production",
-      sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30,
-    });
-    // Readable role cookie for the UI (server still enforces everything)
-    res.cookies.set(ROLE_COOKIE, found.role, {
-      httpOnly: false, secure: process.env.NODE_ENV === "production",
-      sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30,
-    });
+    const token = await createSessionToken(found.user, found.role, jti, active);
+    const res = NextResponse.json({ ok: true, user: found.user, role: found.role, branch: active });
+    setSessionCookie(res, token);
+    setUiCookies(res, { user: found.user, role: found.role, branch: active });
     return res;
   } catch {
     return NextResponse.json({ error: "Something went wrong" }, { status: 500 });

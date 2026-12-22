@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSession, hashPassword, ROLES } from "@/lib/auth";
 import { sql, ensureSchema } from "@/lib/db";
+import { BRANCH_IDS } from "@/lib/branches";
 
 function forbidden() {
   return NextResponse.json({ error: "Only the admin/owner can manage user accounts" }, { status: 403 });
@@ -47,14 +48,18 @@ export async function PATCH(req, { params }) {
       const role = ROLES.includes(b.role) ? b.role : current.role;
       await q`UPDATE users SET role=${role}, updated_at=now() WHERE username=${username}`;
     }
+    if (b.branch !== undefined && BRANCH_IDS.includes(b.branch)) {
+      await q`UPDATE users SET branch=${b.branch}, updated_at=now() WHERE username=${username}`;
+      await q`INSERT INTO sessions (username, token_id, created_at) VALUES (${username}, 'revoked', now()) ON CONFLICT (username) DO UPDATE SET token_id='revoked'`; // sign them in again in the new branch
+    }
     if (b.active !== undefined) {
       await q`UPDATE users SET active=${!!b.active}, updated_at=now() WHERE username=${username}`;
       if (!b.active) {
         // Also kick any live session for this account immediately.
-        await q`DELETE FROM sessions WHERE username=${username}`;
+        await q`INSERT INTO sessions (username, token_id, created_at) VALUES (${username}, 'revoked', now()) ON CONFLICT (username) DO UPDATE SET token_id='revoked'`;
       }
     }
-    const updated = await q`SELECT username, role, active, created_at, updated_at FROM users WHERE username=${username}`;
+    const updated = await q`SELECT username, role, active, branch, created_at, updated_at FROM users WHERE username=${username}`;
     return NextResponse.json({ ok: true, user: updated[0] });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });
@@ -81,7 +86,7 @@ export async function DELETE(req, { params }) {
       }
     }
     await q`DELETE FROM users WHERE username=${username}`;
-    await q`DELETE FROM sessions WHERE username=${username}`;
+    await q`INSERT INTO sessions (username, token_id, created_at) VALUES (${username}, 'revoked', now()) ON CONFLICT (username) DO UPDATE SET token_id='revoked'`;
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });

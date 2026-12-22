@@ -244,7 +244,7 @@ export default function JobDetailPage() {
           </section>
           )}
 
-          <div style={{ position: "sticky", bottom: "calc(78px + env(safe-area-inset-bottom))", marginTop: 16, zIndex: 24 }}>
+          <div className="save-bar">
             <button className="btn-primary" onClick={() => save()} disabled={busy}>{busy ? "Saving…" : "Save all changes"}</button>
           </div>
 

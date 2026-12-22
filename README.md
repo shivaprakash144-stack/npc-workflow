@@ -110,3 +110,15 @@ npm run dev
   - Button: *Visit website* → URL type **Dynamic** → `https://npc-workflow.vercel.app/r/{{1}}`
   - Sample values: Ravi / 500 / Online / J26000123 / 1,500
   Without these variables nothing breaks: each payment shows a one-tap **Send receipt on WhatsApp** button instead. Receipt links are public but unguessable (random token) and show only that one payment.
+
+## Branches (Branch 1, Branch 2, E-Commerce) and new layout
+
+- **Opening page** shows three cards — Branch 1, Branch 2, E-Commerce. Tap one, then sign in.
+- **Every job, enquiry and customer belongs to one branch.** Users only ever see their own branch's data (enforced on the server for every request). All data that existed before this change is Branch 1.
+- **Inventory is shared** by all three branches.
+- **Who can open which branch:** Owner (admin) and Read-only logins can open any branch and switch with the branch switcher in the header / sidebar. Manager, Staff and Production logins belong to one branch; signing in on another branch is refused.
+- **Logins:** Menu → User accounts → pick a Branch for each login. Moving a login to another branch (or deactivating it) signs it out immediately. All existing logins are Branch 1. `STAFF_USERS` also accepts a 4th part: `user:pass:role:b2` (`b1`, `b2`, `ec`).
+- **IDs per branch:** Branch 1 keeps `J26000001` / `E26000001`; Branch 2 `J26B2000001` / `E26B2000001`; E-Commerce `J26EC000001` / `E26EC000001` — each counts from 1. Customer IDs stay shared (`C000001`).
+- **Bills per branch (optional):** `BUSINESS_NAME_B2`, `BUSINESS_ADDRESS_B2`, `BUSINESS_PHONE_B2`, `BUSINESS_GSTIN_B2` (and `_EC`) override the default `BUSINESS_*` values on that branch's invoices, quotations and receipts.
+- **Google Sheet** mirror now has a Branch column (first column) on both tabs.
+- **Layout:** desktop gets a left sidebar (branch, sections, signed-in user); phones keep the bottom tab bar. The header always shows who is signed in, their role and branch.

@@ -27,7 +27,8 @@ export async function middleware(req) {
     if (
       session?.role === "viewer" &&
       !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
-      pathname !== "/api/auth/logout"
+      pathname !== "/api/auth/logout" &&
+      pathname !== "/api/auth/branch"
     ) {
       return NextResponse.json({ error: "Read-only account: changes are not allowed" }, { status: 403 });
     }

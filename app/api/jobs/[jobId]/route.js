@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
+import { sessionBranch } from "@/lib/branches";
 import { sql, ensureSchema } from "@/lib/db";
 import { deriveOrderStatus, isValidMobile } from "@/lib/derive";
 import { entry, parseHistory, jobChanges } from "@/lib/history";
@@ -18,7 +19,7 @@ export async function GET(_req, { params }) {
   try {
     await ensureSchema();
     const q = sql();
-    const rows = await q`SELECT * FROM jobs WHERE job_id=${params.jobId}`;
+    const rows = await q`SELECT * FROM jobs WHERE job_id=${params.jobId} AND branch=${sessionBranch(s)}`;
     if (!rows.length) return NextResponse.json({ error: "Job not found" }, { status: 404 });
     return NextResponse.json({ job: rows[0] });
   } catch (e) {
@@ -38,7 +39,7 @@ export async function PATCH(req, { params }) {
     if (String(b.work_file_link || "").length > 200) return NextResponse.json({ error: "Working file location link must be under 200 characters" }, { status: 400 });
 
     const q = sql();
-    const rows = await q`SELECT * FROM jobs WHERE job_id=${params.jobId}`;
+    const rows = await q`SELECT * FROM jobs WHERE job_id=${params.jobId} AND branch=${sessionBranch(s)}`;
     if (!rows.length) return NextResponse.json({ error: "Job not found" }, { status: 404 });
     const oldJ = rows[0];
 
