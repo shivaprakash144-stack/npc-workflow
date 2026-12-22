@@ -2,21 +2,27 @@
 
 import { Field, Select, Text } from "@/components/Field";
 import { PAYMENT } from "@/lib/options";
-import { PAYMENT_MODES, REF_REQUIRED_MODES, refLabel, balanceOf, inr, toNum } from "@/lib/payment";
+import { PAYMENT_MODES, BILL_TYPES, refLabel, billTotals, balanceOf, inr, toNum } from "@/lib/payment";
 
-// Drop inside a <div className="form-grid">. `data` is the job / form object.
+// Used on the New job card form: bill type, total and an optional first payment (advance).
+// Further payments are added from the job card. Drop inside <div className="form-grid">.
 export default function PaymentFields({ data, set }) {
   const mode = data.payment_mode || "";
-  const balance = balanceOf(data.total_amount, data.advance_paid);
+  const t = billTotals(data.total_amount, data.bill_type);
   const showRef = !!mode && mode !== "Cash";
-  const over = toNum(data.advance_paid) > toNum(data.total_amount) && toNum(data.total_amount) > 0;
+  const over = toNum(data.advance_paid) > t.grand && t.grand > 0;
   return (
     <>
-      <Field label="Payment done"><Select value={data.payment_status || "No"} onChange={(v) => set("payment_status", v)} options={PAYMENT} /></Field>
-      <Field label="Total amount (₹)"><Text value={data.total_amount ?? ""} onChange={(v) => set("total_amount", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" /></Field>
+      <Field label="Bill type"><Select value={data.bill_type || "Non-GST"} onChange={(v) => set("bill_type", v)} options={BILL_TYPES} /></Field>
+      <Field label={data.bill_type === "GST" ? "Amount before GST (₹)" : "Total amount (₹)"}><Text value={data.total_amount ?? ""} onChange={(v) => set("total_amount", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" /></Field>
+      {data.bill_type === "GST" && (
+        <div className="full muted" style={{ fontSize: 13 }}>
+          GST 18%: {inr(t.gst)} · Bill total: <b>{inr(t.grand)}</b>
+        </div>
+      )}
       <Field label="Advance paid (₹)"><Text value={data.advance_paid ?? ""} onChange={(v) => set("advance_paid", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" /></Field>
       <Field label="Balance (₹)">
-        <div className="text-input" style={{ fontWeight: 700, background: "var(--bg-soft, #f4f3ee)" }}>{inr(balance)}</div>
+        <div className="text-input" style={{ fontWeight: 700 }}>{inr(balanceOf(data.total_amount, data.bill_type, data.advance_paid))}</div>
       </Field>
       <Field label="Mode of payment" full={!showRef}><Select value={mode} onChange={(v) => set("payment_mode", v)} options={PAYMENT_MODES} /></Field>
       {showRef && (
@@ -25,7 +31,8 @@ export default function PaymentFields({ data, set }) {
             placeholder={mode === "Cheque" ? "Cheque no." : mode === "Online" ? "UPI / bank transaction no." : "Slip no."} />
         </Field>
       )}
-      {over && <div className="full alert alert-error">Advance is more than the total amount</div>}
+      <Field label="Payment done" full><Select value={data.payment_status || "No"} onChange={(v) => set("payment_status", v)} options={PAYMENT} /></Field>
+      {over && <div className="full alert alert-error">Advance is more than the bill total</div>}
     </>
   );
 }

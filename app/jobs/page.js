@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { billTotals, balanceOf } from "@/lib/payment";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
@@ -179,11 +180,14 @@ export default function JobsPage() {
       "Priority": j.priority || "Normal",
       "Delivery Date": j.delivery_date ? String(j.delivery_date).slice(0, 10) : "",
       "Payment": (j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Pending",
-      "Total Amount": j.total_amount ?? "",
-      "Advance Paid": j.advance_paid ?? "",
-      "Balance": j.total_amount === null || j.total_amount === undefined ? "" : Math.max(0, Number(j.total_amount) - Number(j.advance_paid || 0)),
-      "Payment Mode": j.payment_mode || "",
-      "Transaction / Cheque No": j.payment_ref || "",
+      "Bill Type": j.bill_type || "Non-GST",
+      "Amount (before GST)": j.total_amount ?? "",
+      "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).gst,
+      "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).grand,
+      "Received": j.advance_paid ?? "",
+      "Balance": j.total_amount == null || j.total_amount === "" ? "" : balanceOf(j.total_amount, j.bill_type, j.advance_paid),
+      "Payment Mode(s)": j.payment_mode || "",
+      "Transaction / Cheque No(s)": j.payment_ref || "",
       "Google Review": j.order_status === "Delivered" ? (j.review_done ? "Done" : "Pending") : "",
       "Cancel Reason": j.cancel_reason || "",
       "Last Updated": j.updated_at ? formatStamp(j.updated_at) : "",
@@ -276,7 +280,7 @@ export default function JobsPage() {
                 <span style={overdue ? { color: "var(--red)", fontWeight: 700 } : dueToday ? { color: "var(--ink)", fontWeight: 700 } : {}}>
                   Due {j.delivery_date ? String(j.delivery_date).slice(0, 10) : "—"}{overdue ? " · overdue" : dueToday ? " · today" : ""}
                 </span>
-                <span>{(j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Payment pending"}{(j.payment_status || "").toLowerCase() !== "yes" && j.total_amount != null && j.total_amount !== "" ? ` · Balance ₹${Math.max(0, Number(j.total_amount) - Number(j.advance_paid || 0)).toLocaleString("en-IN")}` : ""}</span>
+                <span>{(j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Payment pending"}{(j.payment_status || "").toLowerCase() !== "yes" && j.total_amount != null && j.total_amount !== "" ? ` · Balance ₹${balanceOf(j.total_amount, j.bill_type, j.advance_paid).toLocaleString("en-IN")}` : ""}</span>
               </div>
               {j.updated_at && <div className="row-sub" style={{ marginTop: 4 }}>Last updated {formatStamp(j.updated_at)}</div>}
               <div className="btn-row" style={{ marginTop: 8 }}>

@@ -4,7 +4,7 @@ import { sql, ensureSchema } from "@/lib/db";
 import { deriveOrderStatus, isValidMobile } from "@/lib/derive";
 import { entry, parseHistory, jobChanges } from "@/lib/history";
 import { sendOrderReadyWhatsApp, waConfigured } from "@/lib/whatsapp";
-import { checkPayment, paymentChanges } from "@/lib/payment";
+import { parseMoney, toNum, billTotals, inr } from "@/lib/payment";
 import { reconcileJobStock, parseQty, toItemId } from "@/lib/inventory";
 // Google Sheet sync now runs once a day via /api/cron/sheet-sync (see vercel.json)
 // instead of on every save, to keep Neon network-transfer usage low.
@@ -50,8 +50,12 @@ export async function PATCH(req, { params }) {
     }
 
     const payment = b.payment_status === "Yes" ? "Yes" : "No";
-    const pay = checkPayment(b, oldJ);
-    if (pay.error) return NextResponse.json({ error: pay.error }, { status: 400 });
+    const newTotal = b.total_amount === undefined ? parseMoney(oldJ.total_amount) : parseMoney(b.total_amount);
+    if (Number.isNaN(newTotal)) return NextResponse.json({ error: "Total amount must be a number (up to 2 decimals)" }, { status: 400 });
+    const billType = b.bill_type === undefined ? (oldJ.bill_type || "Non-GST") : (b.bill_type === "GST" ? "GST" : "Non-GST");
+    if (newTotal !== null && billTotals(newTotal, billType).grand + 0.001 < toNum(oldJ.advance_paid)) {
+      return NextResponse.json({ error: `Bill total (${inr(billTotals(newTotal, billType).grand)}) cannot be less than the ${inr(oldJ.advance_paid)} already received` }, { status: 400 });
+    }
     const orderStatus = wantCancelled ? "Cancelled" : deriveOrderStatus(b);
     const reviewDone = typeof b.review_done === "boolean" ? b.review_done : !!oldJ.review_done;
     const prodComplete = typeof b.production_complete === "boolean" ? b.production_complete : !!oldJ.production_complete;
@@ -75,7 +79,8 @@ export async function PATCH(req, { params }) {
     const history = parseHistory(oldJ.history);
     const changes = jobChanges(oldJ, { ...b, payment_status: payment, design_required: designRequired }, orderStatus);
     for (const c of changes) history.push(entry(s.user, c));
-    for (const c of paymentChanges(oldJ, pay)) history.push(entry(s.user, c));
+    if (newTotal !== parseMoney(oldJ.total_amount)) history.push(entry(s.user, `Total amount: ${parseMoney(oldJ.total_amount) === null ? "—" : inr(parseMoney(oldJ.total_amount))} → ${newTotal === null ? "—" : inr(newTotal)}`));
+    if (billType !== (oldJ.bill_type || "Non-GST")) history.push(entry(s.user, `Bill type: ${oldJ.bill_type || "Non-GST"} → ${billType}`));
     if (b.cancelled && oldJ.order_status !== "Cancelled") history.push(entry(s.user, `Job cancelled${cancelReason ? " — " + cancelReason : ""}`));
     if (!b.cancelled && oldJ.order_status === "Cancelled") history.push(entry(s.user, "Job reactivated"));
     if (prodComplete !== !!oldJ.production_complete) {
@@ -116,7 +121,7 @@ export async function PATCH(req, { params }) {
       customer_name=${b.customer_name.trim()}, mobile=${String(b.mobile).trim()},
       product_category=${String(b.product_category || "").trim()}, product_type=${b.product_type || ""}, size_material=${b.size_material || ""}, quantity=${b.quantity || ""},
       payment_status=${payment},
-      total_amount=${pay.total}, advance_paid=${pay.advance}, payment_mode=${pay.mode}, payment_ref=${pay.ref},
+      total_amount=${newTotal}, bill_type=${billType},
       delivery_date=${newDate || null}, priority=${b.priority || "Normal"},
       order_status=${orderStatus},
       designer_name=${b.designer_name || ""}, design_status=${b.design_status || ""},
@@ -135,7 +140,7 @@ export async function PATCH(req, { params }) {
       WHERE job_id=${params.jobId}`;
     return NextResponse.json({
       ok: true, order_status: orderStatus, payment_status: payment, history,
-      total_amount: pay.total, advance_paid: pay.advance, payment_mode: pay.mode, payment_ref: pay.ref,
+      total_amount: newTotal, bill_type: billType,
       inv_item_id: invItemId, inv_applied_item_id: invApplied.itemId, inv_applied_qty: invApplied.qty,
     });
   } catch (e) {

@@ -527,3 +527,11 @@ main[data-lock] [role="button"] {
   pointer-events: none;
   opacity: 0.85;
 }
+
+/* ---- Printing bills / quotations / receipts ---- */
+@media print {
+  .topbar, .tabbar, .no-print, .fab { display: none !important; }
+  body { background: #fff !important; }
+  .shell { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .bill-doc { border: 0 !important; max-width: none !important; }
+}

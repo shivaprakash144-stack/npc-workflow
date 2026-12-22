@@ -8,7 +8,7 @@ import MachineWorkType from "@/components/MachineWorkType";
 import ProductCategoryType from "@/components/ProductCategoryType";
 import DateInput from "@/components/DateInput";
 import InventoryPicker from "@/components/InventoryPicker";
-import PaymentFields from "@/components/PaymentFields";
+import PaymentSection from "@/components/PaymentSection";
 import {
   DESIGN_STATUS, DESIGNERS, PRIORITY, PAYMENT, YES_NO,
   PRODUCTION_STATUS, DELIVERY_STATUS, PRODUCTION_UNITS, CANCEL_REASONS,
@@ -61,7 +61,7 @@ export default function JobDetailPage() {
     const data = await res.json();
     setBusy(false);
     if (!res.ok) return setError(data.error || "Could not save changes");
-    setJob((j) => ({ ...j, order_status: data.order_status, payment_status: data.payment_status, total_amount: data.total_amount, advance_paid: data.advance_paid, payment_mode: data.payment_mode, payment_ref: data.payment_ref, history: JSON.stringify(data.history || []), inv_item_id: data.inv_item_id ?? null, inv_applied_item_id: data.inv_applied_item_id ?? null, inv_applied_qty: data.inv_applied_qty ?? 0 }));
+    setJob((j) => ({ ...j, order_status: data.order_status, payment_status: data.payment_status, total_amount: data.total_amount, bill_type: data.bill_type, history: JSON.stringify(data.history || []), inv_item_id: data.inv_item_id ?? null, inv_applied_item_id: data.inv_applied_item_id ?? null, inv_applied_qty: data.inv_applied_qty ?? 0 }));
     setToast(`Saved · status is now ${data.order_status}`);
     setTimeout(() => setToast(""), 2500);
   }
@@ -225,12 +225,7 @@ export default function JobDetailPage() {
             </div>
           </section>
 
-          <section className="section-card">
-            <div className="section-title"><span className="sec-dot" style={{ background: "var(--key)" }} />Payment</div>
-            <div className="form-grid">
-              <PaymentFields data={job} set={set} />
-            </div>
-          </section>
+          <PaymentSection job={job} jobId={jobId} set={set} role={role} onJobPatch={(p) => setJob((j) => ({ ...j, ...p }))} />
 
           {["owner", "manager"].includes(role) && (
           <section className="section-card">

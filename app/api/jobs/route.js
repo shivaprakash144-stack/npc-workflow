@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { checkPayment, inr } from "@/lib/payment";
+import { checkPayment } from "@/lib/payment";
+import { recordPayment } from "@/lib/paymentsServer";
 import { sql, ensureSchema, nextJobId } from "@/lib/db";
 import { isValidMobile } from "@/lib/derive";
 import { entry } from "@/lib/history";
@@ -17,7 +18,7 @@ export async function GET() {
   try {
     await ensureSchema();
     const q = sql();
-    const jobs = await q`SELECT job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, advance_paid, payment_mode, payment_ref, order_date, delivery_date, priority, order_status, design_status, designer_name, design_required, production_unit, machine_type, production_status, delivery_status, work_type, production_complete, review_done, cancel_reason, notes, created_at, updated_at FROM jobs ORDER BY created_at DESC`;
+    const jobs = await q`SELECT job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, bill_type, advance_paid, payment_mode, payment_ref, order_date, delivery_date, priority, order_status, design_status, designer_name, design_required, production_unit, machine_type, production_status, delivery_status, work_type, production_complete, review_done, cancel_reason, notes, created_at, updated_at FROM jobs ORDER BY created_at DESC`;
     return NextResponse.json({ jobs, syncedAt: new Date().toISOString() });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });
@@ -38,19 +39,16 @@ export async function POST(req) {
     if (!String(b.delivery_date || "").trim()) return NextResponse.json({ error: "Delivery date is required" }, { status: 400 });
 
     const payment = b.payment_status === "Yes" ? "Yes" : "No";
-    const pay = checkPayment(b, {});
+    const pay = checkPayment(b);
     if (pay.error) return NextResponse.json({ error: pay.error }, { status: 400 });
     const invItemId = toItemId(b.inv_item_id);
     const historyList = [entry(s.user, "Job created")];
-    if (pay.total !== null || pay.advance !== null || pay.mode) {
-      historyList.push(entry(s.user, `Payment: total ${pay.total === null ? "—" : inr(pay.total)}, advance ${pay.advance === null ? "—" : inr(pay.advance)}${pay.mode ? ", " + pay.mode : ""}${pay.ref ? " #" + pay.ref : ""}`));
-    }
     const q = sql();
     for (let attempt = 0; attempt < 3; attempt++) {
       const id = await nextJobId(q);
       try {
-        await q`INSERT INTO jobs (job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, advance_paid, payment_mode, payment_ref, delivery_date, priority, order_status, work_type, designer_name, design_required, production_unit, notes, history, production_complete, inv_item_id)
-          VALUES (${id}, ${b.enquiry_id || ""}, ${b.customer_name.trim()}, ${String(b.mobile).trim()}, ${String(b.product_category || "").trim()}, ${b.product_type || ""}, ${b.size_material || ""}, ${b.quantity}, ${payment}, ${pay.total}, ${pay.advance}, ${pay.mode}, ${pay.ref}, ${b.delivery_date}, ${b.priority || "Normal"}, 'Design Pending', ${b.work_type || ""}, ${b.designer_name || ""}, ${b.design_required || "No"}, ${b.production_unit || ""}, ${b.notes || ""}, ${JSON.stringify(historyList)}, false, ${invItemId})`;
+        await q`INSERT INTO jobs (job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, bill_type, delivery_date, priority, order_status, work_type, designer_name, design_required, production_unit, notes, history, production_complete, inv_item_id)
+          VALUES (${id}, ${b.enquiry_id || ""}, ${b.customer_name.trim()}, ${String(b.mobile).trim()}, ${String(b.product_category || "").trim()}, ${b.product_type || ""}, ${b.size_material || ""}, ${b.quantity}, ${payment}, ${pay.total}, ${pay.billType}, ${b.delivery_date}, ${b.priority || "Normal"}, 'Design Pending', ${b.work_type || ""}, ${b.designer_name || ""}, ${b.design_required || "No"}, ${b.production_unit || ""}, ${b.notes || ""}, ${JSON.stringify(historyList)}, false, ${invItemId})`;
         if (b.enquiry_id) {
           await q`UPDATE enquiries SET status='Confirmed' WHERE enquiry_id=${b.enquiry_id}`;
         }
@@ -62,6 +60,14 @@ export async function POST(req) {
             await q`UPDATE jobs SET inv_applied_item_id=${r.applied.itemId}, inv_applied_qty=${r.applied.qty}, history=${JSON.stringify(historyList)} WHERE job_id=${id}`;
           } catch {
             // The job is saved; stock can be corrected from Inventory if this ever fails
+          }
+        }
+        // Optional first payment (advance) entered with the job card
+        if ((pay.advance || 0) > 0) {
+          try {
+            await recordPayment(q, id, { amount: pay.advance, mode: pay.mode, ref: pay.ref, user: s.user });
+          } catch {
+            // The job is saved; the payment can be added again from the job card
           }
         }
         return NextResponse.json({ ok: true, job_id: id });
