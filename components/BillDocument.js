@@ -67,6 +67,17 @@ export default function BillDocument({ kind = "bill", job, payments: allPayments
           REVERSED — this receipt is cancelled and no longer valid.
         </div>
       )}
+      {/* What the order is for comes first, on bills and receipts alike */}
+      <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 16 }}>
+        <thead><tr><th style={th}>Description</th><th style={{ ...th, textAlign: "right" }}>Qty</th><th style={{ ...th, textAlign: "right" }}>Amount</th></tr></thead>
+        <tbody>
+          <tr>
+            <td style={td}>{item || "Printing job"}</td>
+            <td style={{ ...td, textAlign: "right" }}>{job.quantity}</td>
+            <td style={{ ...td, textAlign: "right" }}>{t.grand > 0 ? inr(t.sub) : "—"}</td>
+          </tr>
+        </tbody>
+      </table>
       {isReceipt && (
         <div style={{ marginTop: 16, border: "1px solid #d9d6cc", borderRadius: 8, padding: 12, textDecoration: reversed ? "line-through" : "none" }}>
           <div style={row}><span>Amount received now</span><b style={{ fontSize: 20 }}>{inr(payment.amount)}</b></div>
@@ -76,16 +87,6 @@ export default function BillDocument({ kind = "bill", job, payments: allPayments
       )}
       {!reversed && (
         <>
-          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 16 }}>
-            <thead><tr><th style={th}>Description</th><th style={{ ...th, textAlign: "right" }}>Qty</th><th style={{ ...th, textAlign: "right" }}>Amount</th></tr></thead>
-            <tbody>
-              <tr>
-                <td style={td}>{item || "Printing job"}</td>
-                <td style={{ ...td, textAlign: "right" }}>{job.quantity}</td>
-                <td style={{ ...td, textAlign: "right" }}>{t.grand > 0 ? inr(t.sub) : "—"}</td>
-              </tr>
-            </tbody>
-          </table>
           <div style={{ maxWidth: 320, marginLeft: "auto", marginTop: 10 }}>
             <div style={row}><span>{isGst ? "Taxable value" : "Total"}</span><b>{t.grand > 0 ? inr(t.sub) : "—"}</b></div>
             {isGst && <>
