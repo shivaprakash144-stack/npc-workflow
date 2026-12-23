@@ -18,7 +18,7 @@ export default async function ReceiptPage({ params }) {
       const pr = await q`SELECT id, job_id, amount, mode, ref, paid_at, receipt_no, reversed_at FROM payments WHERE token=${token}`;
       if (pr.length) {
         payment = pr[0];
-        const jr = await q`SELECT job_id, customer_name, mobile, product_category, product_type, size_material, quantity, total_amount, bill_type, delivery_date, order_date, created_at, branch FROM jobs WHERE job_id=${payment.job_id}`;
+        const jr = await q`SELECT job_id, customer_name, mobile, product_category, product_type, size_material, quantity, total_amount, discount, bill_type, delivery_date, order_date, created_at, branch FROM jobs WHERE job_id=${payment.job_id}`;
         job = jr[0] || null;
         payments = await q`SELECT id, amount, mode, ref, paid_at, receipt_no, reversed_at FROM payments WHERE job_id=${payment.job_id} ORDER BY id ASC`;
       }

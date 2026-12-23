@@ -43,7 +43,7 @@ export async function POST(req, { params }) {
     await ensureSchema();
     const b = await req.json();
     const q = sql();
-    const jr = await q`SELECT total_amount, bill_type FROM jobs WHERE job_id=${params.jobId} AND branch=${sessionBranch(g.s)}`;
+    const jr = await q`SELECT total_amount, discount, bill_type FROM jobs WHERE job_id=${params.jobId} AND branch=${sessionBranch(g.s)}`;
     if (!jr.length) return NextResponse.json({ error: "Job not found" }, { status: 404 });
     const sum = await q`SELECT COALESCE(SUM(amount),0) AS paid FROM payments WHERE job_id=${params.jobId} AND reversed_at IS NULL`;
     const chk = checkNewPayment(b, jr[0], Number(sum[0].paid));

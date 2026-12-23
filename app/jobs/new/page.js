@@ -20,7 +20,7 @@ function NewJobForm() {
   const [form, setForm] = useState({
     enquiry_id: enquiryId, customer_name: preName, mobile: preMobile,
     product_category: "", product_type: "", size_material: "", work_type: "", quantity: "",
-    proof_file: null, bill_type: "Non-GST", total_amount: "", advance_paid: "", payment_mode: "", payment_ref: "", delivery_date: "", priority: "Normal",
+    proof_file: null, bill_type: "Non-GST", total_amount: "", discount: "", advance_paid: "", payment_mode: "", payment_ref: "", delivery_date: "", priority: "Normal",
     designer_name: "", design_required: "No", notes: "", inv_item_id: null,
   });
   const [busy, setBusy] = useState(false);

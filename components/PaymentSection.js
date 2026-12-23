@@ -28,8 +28,8 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
   useEffect(() => { load(); }, [load]);
 
   const paid = sumPaid(payments);
-  const t = billTotals(job.total_amount, job.bill_type);
-  const balance = balanceOf(job.total_amount, job.bill_type, paid);
+  const t = billTotals(job);
+  const balance = balanceOf(job, paid);
   const isGst = job.bill_type === "GST";
   const needsRef = REF_REQUIRED_MODES.includes(form.mode);
 
@@ -76,7 +76,7 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
     const upTo = paymentsUpTo(payments, p.id);
     const got = sumPaid(upTo);
     const soFar = upTo.length > 1 ? ` Total received so far: ${inr(got)} (${upTo.length} payments).` : "";
-    const due = t.grand > 0 ? ` Balance due: ${inr(balanceOf(job.total_amount, job.bill_type, got))}.` : "";
+    const due = t.list > 0 ? ` Balance due: ${inr(balanceOf(job, got))}.` : "";
     const msg = `Hi ${job.customer_name}, we received your payment of ${inr(p.amount)} by ${p.mode} for order ${jobId}.${soFar}${due} Receipt: ${url} — NPC New Print Creations`;
     return `https://wa.me/91${job.mobile}?text=${encodeURIComponent(msg)}`;
   }
@@ -89,16 +89,23 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
         <Field label={isGst ? "Amount before GST (₹)" : "Total amount (₹)"}>
           <Text value={job.total_amount ?? ""} onChange={(v) => set("total_amount", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" />
         </Field>
-        <Field label="Payment done (automatic)" full><span className={`pill ${statusPill(job.payment_status)}`}>{job.payment_status || "No"}</span></Field>
+        <Field label="Discount (₹, optional)">
+          <Text value={job.discount ?? ""} onChange={(v) => set("discount", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" />
+        </Field>
+        <Field label="Payment done (automatic)"><span className={`pill ${statusPill(job.payment_status)}`}>{job.payment_status || "No"}</span></Field>
       </div>
 
       <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.9 }}>
+        {t.discount > 0 && <>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span>Amount</span><b>{inr(t.list)}</b></div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span>Discount</span><b>− {inr(t.discount)}</b></div>
+        </>}
         {isGst && <div style={{ display: "flex", justifyContent: "space-between" }}><span>GST 18% (CGST 9% + SGST 9%)</span><b>{inr(t.gst)}</b></div>}
-        <div style={{ display: "flex", justifyContent: "space-between" }}><span>{isGst ? "Bill total (incl. GST)" : "Total"}</span><b>{inr(t.grand)}</b></div>
+        <div style={{ display: "flex", justifyContent: "space-between" }}><span>{isGst ? "Bill total (incl. GST)" : t.discount > 0 ? "Total after discount" : "Total"}</span><b>{inr(t.grand)}</b></div>
         <div style={{ display: "flex", justifyContent: "space-between" }}><span>Received so far</span><b>{inr(paid)}</b></div>
         <div style={{ display: "flex", justifyContent: "space-between", color: balance > 0 ? "var(--red)" : "inherit" }}><span>Balance</span><b>{inr(balance)}</b></div>
       </div>
-      <p className="muted" style={{ fontSize: 12, marginTop: 6 }}>Save the job after changing bill type or total.</p>
+      <p className="muted" style={{ fontSize: 12, marginTop: 6 }}>Save the job after changing bill type, total or discount.</p>
 
       <div className="eyebrow" style={{ marginTop: 16 }}>Payments received</div>
       {payments.length === 0 && <p className="muted" style={{ marginTop: 6 }}>No payments recorded yet.</p>}
@@ -158,6 +165,7 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
         )}
       </div>
       {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
+      {toNum(job.discount) > t.list && <div className="alert alert-error" style={{ marginTop: 10 }}>Discount is more than the total amount</div>}
       {note && <div className="alert" style={{ marginTop: 10 }}>{note}</div>}
       <button type="button" className="btn-secondary" style={{ marginTop: 10, width: "100%" }} onClick={add}
         disabled={busy || !toNum(form.amount) || !form.mode || (needsRef && !form.ref.trim())}>

@@ -8,22 +8,25 @@ import { PAYMENT_MODES, BILL_TYPES, refLabel, billTotals, balanceOf, inr, toNum,
 // Further payments are added from the job card. Drop inside <div className="form-grid">.
 export default function PaymentFields({ data, set }) {
   const mode = data.payment_mode || "";
-  const t = billTotals(data.total_amount, data.bill_type);
+  const t = billTotals(data);
   const showRef = !!mode && mode !== "Cash";
-  const over = toNum(data.advance_paid) > t.grand && t.grand > 0;
-  const status = paymentStatusFor(data.total_amount, data.bill_type, data.advance_paid);
+  const over = toNum(data.advance_paid) > t.grand && t.list > 0;
+  const status = paymentStatusFor(data, data.advance_paid);
   return (
     <>
       <Field label="Bill type"><Select value={data.bill_type || "Non-GST"} onChange={(v) => set("bill_type", v)} options={BILL_TYPES} labelOf={billTypeLabel} /></Field>
       <Field label={data.bill_type === "GST" ? "Amount before GST (₹)" : "Total amount (₹)"}><Text value={data.total_amount ?? ""} onChange={(v) => set("total_amount", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" /></Field>
+      <Field label="Discount (₹, optional)"><Text value={data.discount ?? ""} onChange={(v) => set("discount", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" /></Field>
+      <Field label="Bill total (₹)"><div className="text-input" style={{ fontWeight: 700 }}>{inr(t.grand)}</div></Field>
       {data.bill_type === "GST" && (
         <div className="full muted" style={{ fontSize: 13 }}>
-          GST 18%: {inr(t.gst)} · Bill total: <b>{inr(t.grand)}</b>
+          {t.discount > 0 ? `After discount: ${inr(t.sub)} · ` : ""}GST 18%: {inr(t.gst)}
         </div>
       )}
+      {toNum(data.discount) > t.list && <div className="full alert alert-error">Discount is more than the total amount</div>}
       <Field label="Advance paid (₹)"><Text value={data.advance_paid ?? ""} onChange={(v) => set("advance_paid", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" /></Field>
       <Field label="Balance (₹)">
-        <div className="text-input" style={{ fontWeight: 700 }}>{inr(balanceOf(data.total_amount, data.bill_type, data.advance_paid))}</div>
+        <div className="text-input" style={{ fontWeight: 700 }}>{inr(balanceOf(data, data.advance_paid))}</div>
       </Field>
       <div className="full">
         <ProofUpload mode={mode} value={data.payment_ref || ""} onFile={(f) => set("proof_file", f)}

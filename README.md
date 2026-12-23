@@ -12,7 +12,7 @@ Complete offline-operations software for a printing & customised gifts business.
 - **Production dept** — machine type, work type (Digital / Flex / Laser / UV / Gift printing), status: Printing / Finishing / Packing / Ready
 - **Delivery** — Pickup/Courier, courier name, tracking number, status: Ready / Dispatched / Delivered
 - **Payment** — automatic Yes / Partially Paid / No + balance calculation
-- **Owner dashboard** — Today's orders, Design pending, Production pending, Ready for delivery, Pending payment, Overdue deliveries, New enquiries, Completed orders + stage-wise analytics + urgent jobs list
+- **Owner dashboard** — Today's orders, Today's and Tomorrow's deliveries, Design pending, Production pending, Ready for delivery, Pending payment, Overdue deliveries, New enquiries, Completed orders + stage-wise analytics + urgent jobs list
 - Every status is a **dropdown** — staff just select, no typing errors
 
 ## Deploy (all free, no approvals)
@@ -105,6 +105,7 @@ npm run dev
 - **Wrong payment → Reverse, never delete** — admin / manager only, reason required. The payment, receipt number and screenshot stay on record as *Reversed*, the amount stops counting, and its receipt link shows REVERSED.
 - **Payment screenshot / PDF** — upload a JPEG, PNG or PDF (up to 4 MB) when adding a payment or an advance. The transaction / UTR / cheque number is read and filled in on the user's own device (Tesseract + pdf.js served from `/ocr`, copied there by `scripts/copy-ocr.mjs` on every build), so the screenshot is never sent to an outside reading service. Always check the number. Files are saved in Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise in the database, and open only for signed-in users of that branch.
 - **Bill type** — *Quotation* (non-GST) prints a **Quotation** (`QTN-<job id>`); *GST* prints a **Tax Invoice** (`INV-<job id>`) with 18% added on top of the entered amount (CGST 9% + SGST 9%). Open it from the job card → *View Quotation / Tax Invoice* → Print / Save as PDF.
+- **Discount (optional)** — a ₹ amount on the job card or New job card. It comes off *before* GST, prints on the bill and receipts, has its own column in Excel and the Google Sheet, and every change is logged in Activity.
 - **Business details on bills** (optional Vercel env vars): `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `BUSINESS_PHONE`, `BUSINESS_GSTIN` (GSTIN prints on GST invoices only).
 - **Automatic WhatsApp receipt** — sent as soon as a payment is added, using the same WhatsApp Cloud API credentials as "order ready" (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`). Create one **Utility** template in Meta WhatsApp Manager:
   - Name: `payment_receipt` (or set `WHATSAPP_RECEIPT_TEMPLATE`), language `English (US)` (or `WHATSAPP_LANG`)

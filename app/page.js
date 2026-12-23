@@ -10,7 +10,7 @@ import Pie from "@/components/Pie";
 import DateInput from "@/components/DateInput";
 import DateFilterActions from "@/components/DateFilterActions";
 import { ORDER_STATUS, WORK_TYPES, MACHINE_TYPES } from "@/lib/options";
-import { stagePill, stageColorVar, formatStamp } from "@/lib/status";
+import { stagePill, stageColorVar, formatStamp, dayIST } from "@/lib/status";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const st = (v) => (v || "").toLowerCase();
@@ -18,12 +18,13 @@ const st = (v) => (v || "").toLowerCase();
 const DRILLS = {
   today: { label: "Today's orders", accent: "var(--ink)", fn: (j) => (j.order_date || "").slice(0, 10) === today() },
   todayEnq: { label: "Today's enquiries", accent: "var(--magenta)", isEnquiry: true, efn: (e) => String(e.created_at || "").slice(0, 10) === today() },
-  todayDelivery: { label: "Today's deliveries", accent: "var(--yellow)", fn: (j) => j.delivery_date && String(j.delivery_date).slice(0, 10) === today() && !["delivered", "cancelled"].includes(st(j.order_status)) },
+  todayDelivery: { label: "Today's deliveries", accent: "var(--yellow)", fn: (j) => j.delivery_date && String(j.delivery_date).slice(0, 10) === dayIST() && !["delivered", "cancelled"].includes(st(j.order_status)) },
+  tomorrowDelivery: { label: "Tomorrow's deliveries", accent: "var(--cyan)", fn: (j) => j.delivery_date && String(j.delivery_date).slice(0, 10) === dayIST(1) && !["delivered", "cancelled"].includes(st(j.order_status)) },
   designPending: { label: "Design pending", accent: "var(--magenta)", fn: (j) => ["design pending", "design approval"].includes(st(j.order_status)) },
   production: { label: "Production pending", accent: "var(--cyan)", fn: (j) => st(j.order_status) === "production" },
   ready: { label: "Ready for delivery", accent: "var(--yellow)", fn: (j) => st(j.order_status) === "ready" },
   pendingPay: { label: "Pending payment", accent: "var(--red)", fn: (j) => st(j.payment_status) !== "yes" && st(j.order_status) !== "cancelled" },
-  overdue: { label: "Overdue deliveries", accent: "var(--red)", fn: (j) => j.delivery_date && String(j.delivery_date).slice(0, 10) < today() && !["delivered", "cancelled"].includes(st(j.order_status)) },
+  overdue: { label: "Overdue deliveries", accent: "var(--red)", fn: (j) => j.delivery_date && String(j.delivery_date).slice(0, 10) < dayIST() && !["delivered", "cancelled"].includes(st(j.order_status)) },
   reviewPending: { label: "Review pending", accent: "var(--yellow)", fn: (j) => st(j.order_status) === "delivered" && !j.review_done },
   delivered: { label: "Completed orders", accent: "var(--key)", fn: (j) => st(j.order_status) === "delivered" },
   newEnq: { label: "New enquiries", accent: "var(--magenta)", isEnquiry: true, efn: (e) => (e.status || "") === "New Enquiry" },
@@ -169,10 +170,11 @@ function Dashboard() {
       "Payment": j.payment_status,
       "Bill Type": billTypeLabel(j.bill_type),
       "Amount (before GST)": j.total_amount ?? "",
-      "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).gst,
-      "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).grand,
+      "Discount": Number(j.discount) || "",
+      "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j).gst,
+      "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j).grand,
       "Received": j.advance_paid ?? "",
-      "Balance": j.total_amount == null || j.total_amount === "" ? "" : balanceOf(j.total_amount, j.bill_type, j.advance_paid),
+      "Balance": j.total_amount == null || j.total_amount === "" ? "" : balanceOf(j, j.advance_paid),
       "Payment Mode(s)": j.payment_mode || "",
       "Transaction / Cheque No(s)": j.payment_ref || "",
       "Google Review": st(j.order_status) === "delivered" ? (j.review_done ? "Done" : "Pending") : "",

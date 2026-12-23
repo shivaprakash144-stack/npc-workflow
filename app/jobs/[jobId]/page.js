@@ -40,6 +40,7 @@ export default function JobDetailPage() {
     if (!res.ok) return setError(data.error || "Could not load the job");
     const j = data.job;
     j.delivery_date = j.delivery_date ? String(j.delivery_date).slice(0, 10) : "";
+    j.discount = Number(j.discount) ? j.discount : "";
     setJob(j);
   }, [jobId, router]);
 
@@ -61,7 +62,7 @@ export default function JobDetailPage() {
     const data = await res.json();
     setBusy(false);
     if (!res.ok) return setError(data.error || "Could not save changes");
-    setJob((j) => ({ ...j, order_status: data.order_status, payment_status: data.payment_status, total_amount: data.total_amount, bill_type: data.bill_type, history: JSON.stringify(data.history || []), inv_item_id: data.inv_item_id ?? null, inv_applied_item_id: data.inv_applied_item_id ?? null, inv_applied_qty: data.inv_applied_qty ?? 0 }));
+    setJob((j) => ({ ...j, order_status: data.order_status, payment_status: data.payment_status, total_amount: data.total_amount, discount: data.discount || "", bill_type: data.bill_type, history: JSON.stringify(data.history || []), inv_item_id: data.inv_item_id ?? null, inv_applied_item_id: data.inv_applied_item_id ?? null, inv_applied_qty: data.inv_applied_qty ?? 0 }));
     setToast(`Saved · status is now ${data.order_status}`);
     setTimeout(() => setToast(""), 2500);
   }

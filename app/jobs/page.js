@@ -9,11 +9,11 @@ import DateInput from "@/components/DateInput";
 import DateFilterActions from "@/components/DateFilterActions";
 import { downloadRowsAsExcel } from "@/lib/exportExcel";
 import { ORDER_STATUS, DESIGNERS } from "@/lib/options";
-import { stagePill, formatStamp } from "@/lib/status";
+import { stagePill, formatStamp, dayIST } from "@/lib/status";
 
 const PER_PAGE = 50;
 const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => dayIST();
 const qDigitsOf = (raw) => {
   let d = String(raw || "").replace(/\D/g, "");
   if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
@@ -31,6 +31,7 @@ function loadSavedFilters() {
 const CHIPS = [
   { key: "All", fn: (j) => !j.production_complete },
   { key: "Today delivery", fn: (j) => j.delivery_date && String(j.delivery_date).slice(0, 10) === todayStr() && active(j) },
+  { key: "Tomorrow delivery", fn: (j) => j.delivery_date && String(j.delivery_date).slice(0, 10) === dayIST(1) && active(j) },
   { key: "Overdue", fn: (j) => j.delivery_date && String(j.delivery_date).slice(0, 10) < todayStr() && active(j) },
   ...ORDER_STATUS.map((s) => ({ key: s, fn: (j) => String(j.order_status || "").trim().toLowerCase() === s.toLowerCase() })),
   { key: "Review Pending", fn: (j) => j.order_status === "Delivered" && !j.review_done },
@@ -182,10 +183,11 @@ export default function JobsPage() {
       "Payment": paymentLabel(j.payment_status),
       "Bill Type": billTypeLabel(j.bill_type),
       "Amount (before GST)": j.total_amount ?? "",
-      "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).gst,
-      "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).grand,
+      "Discount": Number(j.discount) || "",
+      "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j).gst,
+      "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j).grand,
       "Received": j.advance_paid ?? "",
-      "Balance": j.total_amount == null || j.total_amount === "" ? "" : balanceOf(j.total_amount, j.bill_type, j.advance_paid),
+      "Balance": j.total_amount == null || j.total_amount === "" ? "" : balanceOf(j, j.advance_paid),
       "Payment Mode(s)": j.payment_mode || "",
       "Transaction / Cheque No(s)": j.payment_ref || "",
       "Google Review": j.order_status === "Delivered" ? (j.review_done ? "Done" : "Pending") : "",
@@ -280,7 +282,7 @@ export default function JobsPage() {
                 <span style={overdue ? { color: "var(--red)", fontWeight: 700 } : dueToday ? { color: "var(--ink)", fontWeight: 700 } : {}}>
                   Due {j.delivery_date ? String(j.delivery_date).slice(0, 10) : "—"}{overdue ? " · overdue" : dueToday ? " · today" : ""}
                 </span>
-                <span>{paymentLabel(j.payment_status)}{!isPaid(j.payment_status) && j.total_amount != null && j.total_amount !== "" ? ` · Balance ₹${balanceOf(j.total_amount, j.bill_type, j.advance_paid).toLocaleString("en-IN")}` : ""}</span>
+                <span>{paymentLabel(j.payment_status)}{!isPaid(j.payment_status) && j.total_amount != null && j.total_amount !== "" ? ` · Balance ₹${balanceOf(j, j.advance_paid).toLocaleString("en-IN")}` : ""}</span>
               </div>
               {j.updated_at && <div className="row-sub" style={{ marginTop: 4 }}>Last updated {formatStamp(j.updated_at)}</div>}
               <div className="btn-row" style={{ marginTop: 8 }}>

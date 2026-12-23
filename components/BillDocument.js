@@ -15,12 +15,12 @@ const dateOnly = (v) => v instanceof Date ? `${pad(v.getDate())}-${pad(v.getMont
 // Reversed payments never appear; opening a reversed receipt shows it is no longer valid.
 export default function BillDocument({ kind = "bill", job, payments: allPayments = [], business = {}, payment, customerGstin }) {
   const isGst = job.bill_type === "GST";
-  const t = billTotals(job.total_amount, job.bill_type);
+  const t = billTotals(job);
   const isReceipt = kind === "receipt";
   const reversed = isReceipt && !!payment.reversed_at;
   const payments = isReceipt ? paymentsUpTo(allPayments, payment.id) : activePayments(allPayments);
   const paid = sumPaid(payments);
-  const balance = balanceOf(job.total_amount, job.bill_type, paid);
+  const balance = balanceOf(job, paid);
   const title = isReceipt ? (payments.length > 1 ? "Consolidated Payment Receipt" : "Payment Receipt") : billTitle(job.bill_type);
   const docNo = (isGst ? "INV-" : "QTN-") + job.job_id;
   const item = [job.product_category, job.product_type].filter(Boolean).join(" – ") + (job.size_material ? ` (${job.size_material})` : "");
@@ -74,7 +74,7 @@ export default function BillDocument({ kind = "bill", job, payments: allPayments
           <tr>
             <td style={td}>{item || "Printing job"}</td>
             <td style={{ ...td, textAlign: "right" }}>{job.quantity}</td>
-            <td style={{ ...td, textAlign: "right" }}>{t.grand > 0 ? inr(t.sub) : "—"}</td>
+            <td style={{ ...td, textAlign: "right" }}>{t.list > 0 ? inr(t.list) : "—"}</td>
           </tr>
         </tbody>
       </table>
@@ -88,14 +88,18 @@ export default function BillDocument({ kind = "bill", job, payments: allPayments
       {!reversed && (
         <>
           <div style={{ maxWidth: 320, marginLeft: "auto", marginTop: 10 }}>
-            <div style={row}><span>{isGst ? "Taxable value" : "Total"}</span><b>{t.grand > 0 ? inr(t.sub) : "—"}</b></div>
+            {t.discount > 0 && <>
+              <div style={row}><span>Amount</span><span>{inr(t.list)}</span></div>
+              <div style={row}><span>Discount</span><span>− {inr(t.discount)}</span></div>
+            </>}
+            <div style={row}><span>{isGst ? "Taxable value" : t.discount > 0 ? "Total after discount" : "Total"}</span><b>{t.list > 0 ? inr(t.sub) : "—"}</b></div>
             {isGst && <>
               <div style={row}><span>CGST 9%</span><span>{inr(t.cgst)}</span></div>
               <div style={row}><span>SGST 9%</span><span>{inr(t.sgst)}</span></div>
               <div style={{ ...row, borderTop: "1px solid #17171c", marginTop: 4, paddingTop: 4 }}><b>Grand total</b><b>{inr(t.grand)}</b></div>
             </>}
             <div style={row}><span>{isReceipt ? "Total received" : "Received"}</span><span>{inr(paid)}</span></div>
-            <div style={{ ...row, fontWeight: 800 }}><span>Balance due</span><span>{t.grand > 0 ? inr(balance) : "—"}</span></div>
+            <div style={{ ...row, fontWeight: 800 }}><span>Balance due</span><span>{t.list > 0 ? inr(balance) : "—"}</span></div>
           </div>
 
           {payments.length > 0 && (
