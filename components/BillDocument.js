@@ -1,4 +1,4 @@
-import { billTotals, billTitle, inr, balanceOf } from "@/lib/payment";
+import { billTotals, billTitle, inr, balanceOf, activePayments, paymentsUpTo, sumPaid } from "@/lib/payment";
 import { formatStamp } from "@/lib/status";
 
 const box = { border: "1px solid #d9d6cc", borderRadius: 10, padding: 16, background: "#fff", color: "#17171c", maxWidth: 760, margin: "0 auto", fontSize: 14, lineHeight: 1.55 };
@@ -6,16 +6,22 @@ const row = { display: "flex", justifyContent: "space-between", gap: 12 };
 const th = { textAlign: "left", padding: "6px 8px", borderBottom: "2px solid #17171c", fontSize: 12.5, textTransform: "uppercase" };
 const td = { padding: "6px 8px", borderBottom: "1px solid #e6e3da", verticalAlign: "top" };
 
-const dateOnly = (v) => (v ? String(v).slice(0, 10).split("-").reverse().join("-") : "");
+const pad = (n) => String(n).padStart(2, "0");
+// The public receipt gets real Date objects from the database, the bill page gets text.
+const dateOnly = (v) => v instanceof Date ? `${pad(v.getDate())}-${pad(v.getMonth() + 1)}-${v.getFullYear()}` : (v ? String(v).slice(0, 10).split("-").reverse().join("-") : "");
 
 // kind="bill"    → Tax Invoice (GST) / Quotation (Non-GST) with all payments
-// kind="receipt" → Payment receipt for one payment
-export default function BillDocument({ kind = "bill", job, payments = [], business = {}, payment, customerGstin }) {
+// kind="receipt" → Consolidated receipt: the order, this payment and every payment before it.
+// Reversed payments never appear; opening a reversed receipt shows it is no longer valid.
+export default function BillDocument({ kind = "bill", job, payments: allPayments = [], business = {}, payment, customerGstin }) {
   const isGst = job.bill_type === "GST";
   const t = billTotals(job.total_amount, job.bill_type);
-  const paid = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const isReceipt = kind === "receipt";
+  const reversed = isReceipt && !!payment.reversed_at;
+  const payments = isReceipt ? paymentsUpTo(allPayments, payment.id) : activePayments(allPayments);
+  const paid = sumPaid(payments);
   const balance = balanceOf(job.total_amount, job.bill_type, paid);
-  const title = kind === "receipt" ? "Payment Receipt" : billTitle(job.bill_type);
+  const title = isReceipt ? (payments.length > 1 ? "Consolidated Payment Receipt" : "Payment Receipt") : billTitle(job.bill_type);
   const docNo = (isGst ? "INV-" : "QTN-") + job.job_id;
   const item = [job.product_category, job.product_type].filter(Boolean).join(" – ") + (job.size_material ? ` (${job.size_material})` : "");
 
@@ -30,7 +36,7 @@ export default function BillDocument({ kind = "bill", job, payments = [], busine
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ fontWeight: 800, fontSize: 20, textTransform: "uppercase" }}>{title}</div>
-          {kind === "receipt"
+          {isReceipt
             ? <>
                 <div>Receipt no: <b>{payment.receipt_no}</b></div>
                 <div>Date: {formatStamp(payment.paid_at)}</div>
@@ -44,7 +50,7 @@ export default function BillDocument({ kind = "bill", job, payments = [], busine
 
       <div style={{ ...row, marginTop: 12 }}>
         <div>
-          <div className="muted" style={{ fontSize: 12 }}>{kind === "receipt" ? "Received from" : "Bill to"}</div>
+          <div className="muted" style={{ fontSize: 12 }}>{isReceipt ? "Received from" : "Bill to"}</div>
           <div style={{ fontWeight: 700 }}>{job.customer_name}</div>
           <div>{job.mobile ? `+91 ${job.mobile}` : ""}</div>
           {customerGstin ? <div>GSTIN: {customerGstin}</div> : null}
@@ -56,18 +62,19 @@ export default function BillDocument({ kind = "bill", job, payments = [], busine
         </div>
       </div>
 
-      {kind === "receipt" ? (
-        <div style={{ marginTop: 16, border: "1px solid #d9d6cc", borderRadius: 8, padding: 12 }}>
-          <div style={row}><span>Amount received</span><b style={{ fontSize: 20 }}>{inr(payment.amount)}</b></div>
+      {reversed && (
+        <div style={{ marginTop: 16, border: "2px solid #c0392b", borderRadius: 8, padding: 12, color: "#c0392b", fontWeight: 700 }}>
+          REVERSED — this receipt is cancelled and no longer valid.
+        </div>
+      )}
+      {isReceipt && (
+        <div style={{ marginTop: 16, border: "1px solid #d9d6cc", borderRadius: 8, padding: 12, textDecoration: reversed ? "line-through" : "none" }}>
+          <div style={row}><span>Amount received now</span><b style={{ fontSize: 20 }}>{inr(payment.amount)}</b></div>
           <div style={row}><span>Mode of payment</span><b>{payment.mode}</b></div>
           {payment.ref ? <div style={row}><span>{payment.mode === "Cheque" ? "Cheque number" : "Transaction number"}</span><b>{payment.ref}</b></div> : null}
-          <div style={row}><span>Towards</span><b>{item || job.job_id} · {isGst ? "Invoice" : "Quotation"} {docNo}</b></div>
-          <hr style={{ border: 0, borderTop: "1px solid #e6e3da", margin: "10px 0" }} />
-          <div style={row}><span>{isGst ? "Bill total (incl. GST)" : "Total"}</span><b>{inr(t.grand)}</b></div>
-          <div style={row}><span>Total received to date</span><b>{inr(paid)}</b></div>
-          <div style={row}><span>Balance due</span><b>{inr(balance)}</b></div>
         </div>
-      ) : (
+      )}
+      {!reversed && (
         <>
           <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 16 }}>
             <thead><tr><th style={th}>Description</th><th style={{ ...th, textAlign: "right" }}>Qty</th><th style={{ ...th, textAlign: "right" }}>Amount</th></tr></thead>
@@ -75,19 +82,19 @@ export default function BillDocument({ kind = "bill", job, payments = [], busine
               <tr>
                 <td style={td}>{item || "Printing job"}</td>
                 <td style={{ ...td, textAlign: "right" }}>{job.quantity}</td>
-                <td style={{ ...td, textAlign: "right" }}>{inr(t.sub)}</td>
+                <td style={{ ...td, textAlign: "right" }}>{t.grand > 0 ? inr(t.sub) : "—"}</td>
               </tr>
             </tbody>
           </table>
           <div style={{ maxWidth: 320, marginLeft: "auto", marginTop: 10 }}>
-            <div style={row}><span>{isGst ? "Taxable value" : "Total"}</span><b>{inr(t.sub)}</b></div>
+            <div style={row}><span>{isGst ? "Taxable value" : "Total"}</span><b>{t.grand > 0 ? inr(t.sub) : "—"}</b></div>
             {isGst && <>
               <div style={row}><span>CGST 9%</span><span>{inr(t.cgst)}</span></div>
               <div style={row}><span>SGST 9%</span><span>{inr(t.sgst)}</span></div>
               <div style={{ ...row, borderTop: "1px solid #17171c", marginTop: 4, paddingTop: 4 }}><b>Grand total</b><b>{inr(t.grand)}</b></div>
             </>}
-            <div style={row}><span>Received</span><span>{inr(paid)}</span></div>
-            <div style={{ ...row, fontWeight: 800 }}><span>Balance due</span><span>{inr(balance)}</span></div>
+            <div style={row}><span>{isReceipt ? "Total received" : "Received"}</span><span>{inr(paid)}</span></div>
+            <div style={{ ...row, fontWeight: 800 }}><span>Balance due</span><span>{t.grand > 0 ? inr(balance) : "—"}</span></div>
           </div>
 
           {payments.length > 0 && (
@@ -97,7 +104,7 @@ export default function BillDocument({ kind = "bill", job, payments = [], busine
                 <thead><tr><th style={th}>Date</th><th style={th}>Receipt</th><th style={th}>Mode</th><th style={th}>Txn / Cheque no.</th><th style={{ ...th, textAlign: "right" }}>Amount</th></tr></thead>
                 <tbody>
                   {payments.map((p) => (
-                    <tr key={p.id}>
+                    <tr key={p.id} style={isReceipt && p.id === payment.id ? { fontWeight: 700 } : undefined}>
                       <td style={td}>{formatStamp(p.paid_at)}</td><td style={td}>{p.receipt_no}</td><td style={td}>{p.mode}</td>
                       <td style={td}>{p.ref || "—"}</td><td style={{ ...td, textAlign: "right" }}>{inr(p.amount)}</td>
                     </tr>
@@ -110,7 +117,7 @@ export default function BillDocument({ kind = "bill", job, payments = [], busine
       )}
 
       <div className="muted" style={{ fontSize: 12, marginTop: 18, borderTop: "1px solid #e6e3da", paddingTop: 8 }}>
-        {kind === "receipt"
+        {isReceipt
           ? "This is a computer-generated receipt and does not need a signature."
           : isGst ? "This is a computer-generated tax invoice." : "This is a quotation, not a tax invoice. Prices are for the items listed above."}
       </div>

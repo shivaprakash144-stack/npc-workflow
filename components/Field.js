@@ -11,11 +11,11 @@ export function Field({ label, children, full }) {
   );
 }
 
-export function Select({ value, onChange, options }) {
+export function Select({ value, onChange, options, labelOf = (o) => o }) {
   return (
     <select value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
       {options.map((o) => (
-        <option key={o || "none"} value={o}>{o === "" ? "— Not set —" : o}</option>
+        <option key={o || "none"} value={o}>{o === "" ? "— Not set —" : labelOf(o)}</option>
       ))}
     </select>
   );

@@ -574,6 +574,13 @@ button.stat-card:hover { box-shadow: var(--shadow-hover); border-color: var(--li
 .fab:hover { background: #000; transform: translateY(-1px); }
 .toast { border-radius: 12px; }
 
+.proof-box { border: 1.5px dashed var(--line); border-radius: 12px; padding: 12px; background: #fff; }
+.proof-row { display: flex; align-items: center; gap: 8px; }
+.proof-thumb { width: 48px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.proof-msg { font-size: 12.5px; color: var(--ink-60); margin: 8px 0; overflow-wrap: anywhere; }
+.proof-box button.pill { border: 0; cursor: pointer; min-height: 32px; }
+.pay-reversed .row-title { text-decoration: line-through; color: var(--ink-60); }
+
 .save-bar {
   position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); margin-top: 16px; z-index: 24;
   padding: 8px; border-radius: 16px; background: rgba(251, 250, 246, 0.85); backdrop-filter: blur(10px);

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Field, Select, Text } from "@/components/Field";
-import { PAYMENT } from "@/lib/options";
-import { BILL_TYPES, PAY_MODES, REF_REQUIRED_MODES, billTotals, balanceOf, billTitle, inr, refLabel, toNum } from "@/lib/payment";
+import ProofUpload from "@/components/ProofUpload";
+import { uploadProof } from "@/lib/readProof";
+import { BILL_TYPES, PAY_MODES, REF_REQUIRED_MODES, billTotals, balanceOf, billTitle, inr, refLabel, toNum, billTypeLabel, statusPill, sumPaid, paymentsUpTo } from "@/lib/payment";
 import { formatStamp } from "@/lib/status";
 
 // Payment block of the job card: bill type + total, every payment received
@@ -15,7 +16,10 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const canRemove = ["owner", "manager"].includes(role);
+  const [file, setFile] = useState(null);
+  const [proofKey, setProofKey] = useState(0); // remounts the uploader after a save
+  const [reversing, setReversing] = useState(null); // { id, reason }
+  const canReverse = ["owner", "manager"].includes(role);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/payments`, { cache: "no-store" });
@@ -23,43 +27,57 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
   }, [jobId]);
   useEffect(() => { load(); }, [load]);
 
-  const paid = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const paid = sumPaid(payments);
   const t = billTotals(job.total_amount, job.bill_type);
   const balance = balanceOf(job.total_amount, job.bill_type, paid);
   const isGst = job.bill_type === "GST";
   const needsRef = REF_REQUIRED_MODES.includes(form.mode);
 
-  async function add() {
+  async function send(method, body, failText) {
     setBusy(true); setError(""); setNote("");
-    const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/payments`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
-    });
-    const data = await res.json();
-    setBusy(false);
-    if (!res.ok) return setError(data.error || "Could not add the payment");
-    setPayments(data.payments || []);
-    onJobPatch({ payment_status: data.job.payment_status, advance_paid: data.job.advance_paid, history: JSON.stringify(data.job.history || []) });
+    try {
+      const payload = typeof body === "function" ? await body() : body;
+      const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/payments`, {
+        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || failText);
+      setPayments(data.payments || []);
+      onJobPatch({ payment_status: data.job.payment_status, advance_paid: data.job.advance_paid, history: JSON.stringify(data.job.history || []) });
+      return data;
+    } catch (e) {
+      setError(e.message || failText);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function add() {
+    const data = await send("POST", async () => ({ ...form, proof_id: file ? await uploadProof(file) : "" }), "Could not add the payment");
+    if (!data) return;
     setForm({ amount: "", mode: "", ref: "" });
+    setFile(null); setProofKey((k) => k + 1);
     setNote(data.whatsapp === "sent" ? `Payment added · receipt ${data.receipt} sent on WhatsApp`
       : data.whatsapp === "failed" ? `Payment added · WhatsApp failed — use “Send receipt” below`
       : `Payment added · ${data.receipt}`);
   }
 
-  async function remove(p) {
-    if (!confirm(`Remove payment ${inr(p.amount)} (${p.mode}) ${p.receipt_no}?`)) return;
-    setBusy(true); setError(""); setNote("");
-    const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/payments?id=${p.id}`, { method: "DELETE" });
-    const data = await res.json();
-    setBusy(false);
-    if (!res.ok) return setError(data.error || "Could not remove the payment");
-    setPayments(data.payments || []);
-    onJobPatch({ payment_status: data.job.payment_status, advance_paid: data.job.advance_paid, history: JSON.stringify(data.job.history || []) });
+  async function reverse() {
+    const data = await send("PATCH", reversing, "Could not reverse the payment");
+    if (!data) return;
+    setReversing(null);
+    setNote("Payment reversed. It stays on record but no longer counts.");
   }
 
   function waLink(p) {
     const url = `${window.location.origin}/r/${p.token}`;
-    const bal = balanceOf(job.total_amount, job.bill_type, paid);
-    const msg = `Hi ${job.customer_name}, we received your payment of ${inr(p.amount)} by ${p.mode} for order ${jobId}. Balance due: ${inr(bal)}. Receipt: ${url} — NPC New Print Creations`;
+    // Consolidated: this payment together with the ones before it.
+    const upTo = paymentsUpTo(payments, p.id);
+    const got = sumPaid(upTo);
+    const soFar = upTo.length > 1 ? ` Total received so far: ${inr(got)} (${upTo.length} payments).` : "";
+    const due = t.grand > 0 ? ` Balance due: ${inr(balanceOf(job.total_amount, job.bill_type, got))}.` : "";
+    const msg = `Hi ${job.customer_name}, we received your payment of ${inr(p.amount)} by ${p.mode} for order ${jobId}.${soFar}${due} Receipt: ${url} — NPC New Print Creations`;
     return `https://wa.me/91${job.mobile}?text=${encodeURIComponent(msg)}`;
   }
 
@@ -67,11 +85,11 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
     <section className="section-card">
       <div className="section-title"><span className="sec-dot" style={{ background: "var(--key)" }} />Payment</div>
       <div className="form-grid">
-        <Field label="Bill type"><Select value={job.bill_type || "Non-GST"} onChange={(v) => set("bill_type", v)} options={BILL_TYPES} /></Field>
+        <Field label="Bill type"><Select value={job.bill_type || "Non-GST"} onChange={(v) => set("bill_type", v)} options={BILL_TYPES} labelOf={billTypeLabel} /></Field>
         <Field label={isGst ? "Amount before GST (₹)" : "Total amount (₹)"}>
           <Text value={job.total_amount ?? ""} onChange={(v) => set("total_amount", v.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="0" />
         </Field>
-        <Field label="Payment done" full><Select value={job.payment_status || "No"} onChange={(v) => set("payment_status", v)} options={PAYMENT} /></Field>
+        <Field label="Payment done (automatic)" full><span className={`pill ${statusPill(job.payment_status)}`}>{job.payment_status || "No"}</span></Field>
       </div>
 
       <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.9 }}>
@@ -85,27 +103,50 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
       <div className="eyebrow" style={{ marginTop: 16 }}>Payments received</div>
       {payments.length === 0 && <p className="muted" style={{ marginTop: 6 }}>No payments recorded yet.</p>}
       {payments.map((p) => (
-        <div key={p.id} className="list-row" style={{ marginTop: 8 }}>
+        <div key={p.id} className={`list-row${p.reversed_at ? " pay-reversed" : ""}`} style={{ marginTop: 8 }}>
           <div className="row-top">
             <span className="row-title" style={{ marginTop: 0 }}>{inr(p.amount)} · {p.mode || "—"}</span>
-            <span className="pill pill-gray">{p.receipt_no}</span>
+            <span className={`pill ${p.reversed_at ? "pill-red" : "pill-gray"}`}>{p.receipt_no}{p.reversed_at ? " · Reversed" : ""}</span>
           </div>
           <div className="row-sub">
             {formatStamp(p.paid_at)}{p.received_by ? ` · ${p.received_by}` : ""}{p.ref ? ` · ${p.mode === "Cheque" ? "Cheque" : "Txn"} no. ${p.ref}` : ""}
             {p.wa_status === "sent" ? " · WhatsApp sent ✓" : p.wa_status === "failed" ? " · WhatsApp failed" : ""}
           </div>
+          {p.reversed_at && (
+            <div className="row-sub">Reversed {formatStamp(p.reversed_at)}{p.reversed_by ? ` by ${p.reversed_by}` : ""} · {p.reverse_reason}</div>
+          )}
           <div className="btn-row" style={{ marginTop: 8 }}>
-            {/^\d{10}$/.test(String(job.mobile || "")) && (
+            {!p.reversed_at && /^\d{10}$/.test(String(job.mobile || "")) && (
               <a className="btn-ghost" style={{ textAlign: "center", background: "#e7f8ee", borderColor: "#1f9d55", color: "#146c3a", fontWeight: 700 }}
                 href={waLink(p)} target="_blank" rel="noreferrer">Send receipt on WhatsApp</a>
             )}
             <a className="btn-ghost" style={{ textAlign: "center" }} href={`/r/${p.token}`} target="_blank" rel="noreferrer">View receipt</a>
-            {canRemove && <button type="button" className="btn-ghost edit-only" onClick={() => remove(p)} disabled={busy}>Remove</button>}
+            {p.proof_id && <a className="btn-ghost" style={{ textAlign: "center" }} href={`/api/payment-proofs/${p.proof_id}`} target="_blank" rel="noreferrer">View screenshot</a>}
+            {canReverse && !p.reversed_at && reversing?.id !== p.id && (
+              <button type="button" className="btn-ghost edit-only" onClick={() => setReversing({ id: p.id, reason: "" })} disabled={busy}>Reverse</button>
+            )}
           </div>
+          {reversing?.id === p.id && (
+            <div style={{ marginTop: 10 }}>
+              <Field label={`Reason for reversing ${p.receipt_no} *`}>
+                <Text value={reversing.reason} onChange={(v) => setReversing((r) => ({ ...r, reason: v }))} maxLength={200} placeholder="e.g. Wrong amount entered" />
+              </Field>
+              <div className="btn-row" style={{ marginTop: 8 }}>
+                <button type="button" className="btn-ghost" onClick={() => setReversing(null)} disabled={busy}>Cancel</button>
+                <button type="button" className="btn-ghost" style={{ color: "var(--red)", borderColor: "var(--red)" }} onClick={reverse} disabled={busy || !reversing.reason.trim()}>
+                  {busy ? "Reversing…" : `Reverse ${inr(p.amount)}`}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ))}
 
       <div className="eyebrow" style={{ marginTop: 16 }}>Add a payment</div>
+      <div style={{ marginTop: 8, marginBottom: 12 }}>
+        <ProofUpload key={proofKey} mode={form.mode} value={form.ref} onFile={setFile}
+          onRef={(v) => setForm((f) => ({ ...f, ref: v, mode: !f.mode || f.mode === "Cash" ? "Online" : f.mode }))} />
+      </div>
       <div className="form-grid" style={{ marginTop: 6 }}>
         <Field label="Amount received (₹)"><Text value={form.amount} onChange={(v) => setForm((f) => ({ ...f, amount: v.replace(/[^0-9.]/g, "") }))} inputMode="decimal" placeholder={balance > 0 ? String(balance) : "0"} /></Field>
         <Field label="Mode of payment"><Select value={form.mode} onChange={(v) => setForm((f) => ({ ...f, mode: v }))} options={["", ...PAY_MODES]} /></Field>

@@ -5,7 +5,7 @@ import { sql, ensureSchema } from "@/lib/db";
 import { deriveOrderStatus, isValidMobile } from "@/lib/derive";
 import { entry, parseHistory, jobChanges } from "@/lib/history";
 import { sendOrderReadyWhatsApp, waConfigured } from "@/lib/whatsapp";
-import { parseMoney, toNum, billTotals, inr } from "@/lib/payment";
+import { parseMoney, toNum, billTotals, billTypeLabel, inr, paymentStatusFor } from "@/lib/payment";
 import { reconcileJobStock, parseQty, toItemId } from "@/lib/inventory";
 // Google Sheet sync now runs once a day via /api/cron/sheet-sync (see vercel.json)
 // instead of on every save, to keep Neon network-transfer usage low.
@@ -50,13 +50,18 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: "Only the admin or manager can cancel or reactivate a job" }, { status: 403 });
     }
 
-    const payment = b.payment_status === "Yes" ? "Yes" : "No";
     const newTotal = b.total_amount === undefined ? parseMoney(oldJ.total_amount) : parseMoney(b.total_amount);
     if (Number.isNaN(newTotal)) return NextResponse.json({ error: "Total amount must be a number (up to 2 decimals)" }, { status: 400 });
     const billType = b.bill_type === undefined ? (oldJ.bill_type || "Non-GST") : (b.bill_type === "GST" ? "GST" : "Non-GST");
     if (newTotal !== null && billTotals(newTotal, billType).grand + 0.001 < toNum(oldJ.advance_paid)) {
       return NextResponse.json({ error: `Bill total (${inr(billTotals(newTotal, billType).grand)}) cannot be less than the ${inr(oldJ.advance_paid)} already received` }, { status: 400 });
     }
+    // Payment done is automatic. Only recalculated when the bill amount changes, so older
+    // jobs that were marked paid by hand are not disturbed by an unrelated edit.
+    const billChanged = newTotal !== parseMoney(oldJ.total_amount) || billType !== (oldJ.bill_type || "Non-GST");
+    const payment = billChanged && !(oldJ.payment_status === "Yes" && toNum(oldJ.advance_paid) === 0)
+      ? paymentStatusFor(newTotal, billType, oldJ.advance_paid)
+      : (oldJ.payment_status || "No");
     const orderStatus = wantCancelled ? "Cancelled" : deriveOrderStatus(b);
     const reviewDone = typeof b.review_done === "boolean" ? b.review_done : !!oldJ.review_done;
     const prodComplete = typeof b.production_complete === "boolean" ? b.production_complete : !!oldJ.production_complete;
@@ -81,7 +86,7 @@ export async function PATCH(req, { params }) {
     const changes = jobChanges(oldJ, { ...b, payment_status: payment, design_required: designRequired }, orderStatus);
     for (const c of changes) history.push(entry(s.user, c));
     if (newTotal !== parseMoney(oldJ.total_amount)) history.push(entry(s.user, `Total amount: ${parseMoney(oldJ.total_amount) === null ? "—" : inr(parseMoney(oldJ.total_amount))} → ${newTotal === null ? "—" : inr(newTotal)}`));
-    if (billType !== (oldJ.bill_type || "Non-GST")) history.push(entry(s.user, `Bill type: ${oldJ.bill_type || "Non-GST"} → ${billType}`));
+    if (billType !== (oldJ.bill_type || "Non-GST")) history.push(entry(s.user, `Bill type: ${billTypeLabel(oldJ.bill_type)} → ${billTypeLabel(billType)}`));
     if (b.cancelled && oldJ.order_status !== "Cancelled") history.push(entry(s.user, `Job cancelled${cancelReason ? " — " + cancelReason : ""}`));
     if (!b.cancelled && oldJ.order_status === "Cancelled") history.push(entry(s.user, "Job reactivated"));
     if (prodComplete !== !!oldJ.production_complete) {

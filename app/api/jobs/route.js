@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { sessionBranch } from "@/lib/branches";
 import { checkPayment } from "@/lib/payment";
 import { recordPayment } from "@/lib/paymentsServer";
+import { ownProofId } from "@/lib/proofs";
 import { sql, ensureSchema, nextJobId } from "@/lib/db";
 import { isValidMobile } from "@/lib/derive";
 import { entry } from "@/lib/history";
@@ -39,17 +40,17 @@ export async function POST(req) {
     if (!String(b.quantity || "").trim()) return NextResponse.json({ error: "Quantity is required" }, { status: 400 });
     if (!String(b.delivery_date || "").trim()) return NextResponse.json({ error: "Delivery date is required" }, { status: 400 });
 
-    const payment = b.payment_status === "Yes" ? "Yes" : "No";
     const pay = checkPayment(b);
     if (pay.error) return NextResponse.json({ error: pay.error }, { status: 400 });
     const invItemId = toItemId(b.inv_item_id);
+    const proofId = await ownProofId(sql(), b.proof_id, sessionBranch(s));
     const historyList = [entry(s.user, "Job created")];
     const q = sql();
     for (let attempt = 0; attempt < 3; attempt++) {
       const id = await nextJobId(q, sessionBranch(s));
       try {
         await q`INSERT INTO jobs (job_id, enquiry_id, customer_name, mobile, product_category, product_type, size_material, quantity, payment_status, total_amount, bill_type, delivery_date, priority, order_status, work_type, designer_name, design_required, production_unit, notes, history, production_complete, inv_item_id, branch)
-          VALUES (${id}, ${b.enquiry_id || ""}, ${b.customer_name.trim()}, ${String(b.mobile).trim()}, ${String(b.product_category || "").trim()}, ${b.product_type || ""}, ${b.size_material || ""}, ${b.quantity}, ${payment}, ${pay.total}, ${pay.billType}, ${b.delivery_date}, ${b.priority || "Normal"}, 'Design Pending', ${b.work_type || ""}, ${b.designer_name || ""}, ${b.design_required || "No"}, ${b.production_unit || ""}, ${b.notes || ""}, ${JSON.stringify(historyList)}, false, ${invItemId}, ${sessionBranch(s)})`;
+          VALUES (${id}, ${b.enquiry_id || ""}, ${b.customer_name.trim()}, ${String(b.mobile).trim()}, ${String(b.product_category || "").trim()}, ${b.product_type || ""}, ${b.size_material || ""}, ${b.quantity}, 'No', ${pay.total}, ${pay.billType}, ${b.delivery_date}, ${b.priority || "Normal"}, 'Design Pending', ${b.work_type || ""}, ${b.designer_name || ""}, ${b.design_required || "No"}, ${b.production_unit || ""}, ${b.notes || ""}, ${JSON.stringify(historyList)}, false, ${invItemId}, ${sessionBranch(s)})`;
         if (b.enquiry_id) {
           await q`UPDATE enquiries SET status='Confirmed' WHERE enquiry_id=${b.enquiry_id} AND branch=${sessionBranch(s)}`;
         }
@@ -66,7 +67,7 @@ export async function POST(req) {
         // Optional first payment (advance) entered with the job card
         if ((pay.advance || 0) > 0) {
           try {
-            await recordPayment(q, id, { amount: pay.advance, mode: pay.mode, ref: pay.ref, user: s.user });
+            await recordPayment(q, id, { amount: pay.advance, mode: pay.mode, ref: pay.ref, user: s.user, proofId });
           } catch {
             // The job is saved; the payment can be added again from the job card
           }

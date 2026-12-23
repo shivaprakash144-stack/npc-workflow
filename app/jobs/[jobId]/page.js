@@ -10,7 +10,7 @@ import DateInput from "@/components/DateInput";
 import InventoryPicker from "@/components/InventoryPicker";
 import PaymentSection from "@/components/PaymentSection";
 import {
-  DESIGN_STATUS, DESIGNERS, PRIORITY, PAYMENT, YES_NO,
+  DESIGN_STATUS, DESIGNERS, PRIORITY, YES_NO,
   PRODUCTION_STATUS, DELIVERY_STATUS, PRODUCTION_UNITS, CANCEL_REASONS,
 } from "@/lib/options";
 import { STAGES, stagePill, stageIndex, formatStamp } from "@/lib/status";

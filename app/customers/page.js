@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
+import { paymentLabel } from "@/lib/payment";
 import { stagePill, formatStamp } from "@/lib/status";
 
 const PER_PAGE = 50;
@@ -166,7 +167,7 @@ export default function CustomersPage() {
                 <div className="row-sub">{[String(j.order_date || "").slice(0, 10), j.product_category, j.quantity && `Qty ${j.quantity}`].filter(Boolean).join(" · ")}</div>
                 <div className="order-foot">
                   <span>Due {j.delivery_date ? String(j.delivery_date).slice(0, 10) : "—"}</span>
-                  <span>{(j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Payment pending"}</span>
+                  <span>{paymentLabel(j.payment_status)}</span>
                 </div>
               </Link>
             ))}

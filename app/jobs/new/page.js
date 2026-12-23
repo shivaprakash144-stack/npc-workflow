@@ -8,7 +8,8 @@ import ProductCategoryType from "@/components/ProductCategoryType";
 import DateInput from "@/components/DateInput";
 import InventoryPicker from "@/components/InventoryPicker";
 import PaymentFields from "@/components/PaymentFields";
-import { PRIORITY, WORK_TYPES, PAYMENT, DESIGNERS, YES_NO } from "@/lib/options";
+import { uploadProof } from "@/lib/readProof";
+import { PRIORITY, WORK_TYPES, DESIGNERS, YES_NO } from "@/lib/options";
 
 function NewJobForm() {
   const router = useRouter();
@@ -19,7 +20,7 @@ function NewJobForm() {
   const [form, setForm] = useState({
     enquiry_id: enquiryId, customer_name: preName, mobile: preMobile,
     product_category: "", product_type: "", size_material: "", work_type: "", quantity: "",
-    payment_status: "No", bill_type: "Non-GST", total_amount: "", advance_paid: "", payment_mode: "", payment_ref: "", delivery_date: "", priority: "Normal",
+    proof_file: null, bill_type: "Non-GST", total_amount: "", advance_paid: "", payment_mode: "", payment_ref: "", delivery_date: "", priority: "Normal",
     designer_name: "", design_required: "No", notes: "", inv_item_id: null,
   });
   const [busy, setBusy] = useState(false);
@@ -57,6 +58,7 @@ function NewJobForm() {
     if (!form.product_category) return "Product category is required";
     if (!form.quantity.trim()) return "Quantity is required";
     if (!form.delivery_date) return "Delivery date is required";
+    if (form.proof_file && !(Number(form.advance_paid) > 0)) return "Enter the advance paid for the uploaded payment screenshot, or clear the file";
     return null;
   }
 
@@ -65,10 +67,18 @@ function NewJobForm() {
     if (bad) return setError(bad);
     setBusy(true);
     setError("");
+    const { proof_file, ...job } = form;
+    try {
+      // The screenshot is stored first, then linked to the advance payment.
+      if (proof_file && Number(form.advance_paid) > 0) job.proof_id = await uploadProof(proof_file);
+    } catch (e) {
+      setBusy(false);
+      return setError(e.message);
+    }
     const res = await fetch("/api/jobs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify(job),
     });
     const data = await res.json();
     setBusy(false);

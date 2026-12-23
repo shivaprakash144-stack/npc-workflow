@@ -1,5 +1,5 @@
 // Public receipt page opened from the WhatsApp message button. No login: the long
-// random token in the link is the access key, and it only shows this one payment.
+// random token in the link is the access key, and it only shows this order's payments up to this receipt.
 import BillDocument from "@/components/BillDocument";
 import PrintButton from "@/components/PrintButton";
 import { sql, ensureSchema } from "@/lib/db";
@@ -15,12 +15,12 @@ export default async function ReceiptPage({ params }) {
     if (/^[a-f0-9]{24,32}$/.test(token)) {
       await ensureSchema();
       const q = sql();
-      const pr = await q`SELECT id, job_id, amount, mode, ref, paid_at, receipt_no FROM payments WHERE token=${token}`;
+      const pr = await q`SELECT id, job_id, amount, mode, ref, paid_at, receipt_no, reversed_at FROM payments WHERE token=${token}`;
       if (pr.length) {
         payment = pr[0];
         const jr = await q`SELECT job_id, customer_name, mobile, product_category, product_type, size_material, quantity, total_amount, bill_type, delivery_date, order_date, created_at, branch FROM jobs WHERE job_id=${payment.job_id}`;
         job = jr[0] || null;
-        payments = await q`SELECT id, amount FROM payments WHERE job_id=${payment.job_id}`;
+        payments = await q`SELECT id, amount, mode, ref, paid_at, receipt_no, reversed_at FROM payments WHERE job_id=${payment.job_id} ORDER BY id ASC`;
       }
     }
   } catch {}

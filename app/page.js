@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback, Suspense } from "react";
-import { billTotals, balanceOf } from "@/lib/payment";
+import { billTotals, balanceOf, billTypeLabel, isPaid, paymentLabel } from "@/lib/payment";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
@@ -167,7 +167,7 @@ function Dashboard() {
       "Priority": j.priority,
       "Delivery Date": j.delivery_date ? String(j.delivery_date).slice(0, 10) : "",
       "Payment": j.payment_status,
-      "Bill Type": j.bill_type || "Non-GST",
+      "Bill Type": billTypeLabel(j.bill_type),
       "Amount (before GST)": j.total_amount ?? "",
       "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).gst,
       "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).grand,
@@ -269,7 +269,7 @@ function Dashboard() {
                         <span>
                           {drill === "reviewPending" || drill === "delivered"
                             ? (j.review_done ? "Review done ✓" : "Review pending")
-                            : ((j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Payment pending")}
+                            : paymentLabel(j.payment_status)}
                         </span>
                       </div>
                     </Link>
@@ -345,7 +345,7 @@ function Dashboard() {
                           <td style={{ padding: "7px 8px", whiteSpace: "nowrap" }}>{j.order_status}</td>
                           <td style={{ padding: "7px 8px", whiteSpace: "nowrap" }}>{j.enquiry_id ? <span className="pill pill-cyan" style={{ fontSize: 11 }}>{j.enquiry_id}</span> : "Direct"}</td>
                           <td style={{ padding: "7px 8px", whiteSpace: "nowrap" }}>{j.delivery_date ? String(j.delivery_date).slice(0, 10) : "—"}</td>
-                          <td style={{ padding: "7px 8px", whiteSpace: "nowrap" }}>{(j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Pending"}</td>
+                          <td style={{ padding: "7px 8px", whiteSpace: "nowrap" }}>{paymentLabel(j.payment_status)}</td>
                         </tr>
                       ))}
                     </tbody>

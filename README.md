@@ -11,7 +11,7 @@ Complete offline-operations software for a printing & customised gifts business.
 - **Design dept** — designer name, design file upload (image/PDF), status: Designing / Sent to Customer / Correction / Approved
 - **Production dept** — machine type, work type (Digital / Flex / Laser / UV / Gift printing), status: Printing / Finishing / Packing / Ready
 - **Delivery** — Pickup/Courier, courier name, tracking number, status: Ready / Dispatched / Delivered
-- **Payment** — Yes/No + auto balance calculation
+- **Payment** — automatic Yes / Partially Paid / No + balance calculation
 - **Owner dashboard** — Today's orders, Design pending, Production pending, Ready for delivery, Pending payment, Overdue deliveries, New enquiries, Completed orders + stage-wise analytics + urgent jobs list
 - Every status is a **dropdown** — staff just select, no typing errors
 
@@ -101,15 +101,17 @@ npm run dev
 
 ## Payments, bills and WhatsApp receipts
 
-- **Several payments per job** — add 2–3 (or more) payments; each has its own amount and mode (Cash / Cheque / Online / Card). Cheque and Online need the cheque / transaction number. Balance is always calculated; "Payment done" flips to Yes automatically once the balance reaches 0. Admin / manager can remove a wrongly entered payment (logged in Activity).
-- **Bill type** — *Non-GST* prints a **Quotation** (`QTN-<job id>`); *GST* prints a **Tax Invoice** (`INV-<job id>`) with 18% added on top of the entered amount (CGST 9% + SGST 9%). Open it from the job card → *View Quotation / Tax Invoice* → Print / Save as PDF.
+- **Several payments per job** — add 2–3 (or more) payments; each has its own amount and mode (Cash / Cheque / Online / Card). Cheque and Online need the cheque / transaction number. Balance is always calculated; **Payment done** is automatic and cannot be picked by hand: *No* → *Partially Paid* (some money received) → *Yes* (full bill amount received, over any number of payments). Older jobs already marked Yes by hand stay Yes until a payment or the bill amount changes.
+- **Wrong payment → Reverse, never delete** — admin / manager only, reason required. The payment, receipt number and screenshot stay on record as *Reversed*, the amount stops counting, and its receipt link shows REVERSED.
+- **Payment screenshot / PDF** — upload a JPEG, PNG or PDF (up to 4 MB) when adding a payment or an advance. The transaction / UTR / cheque number is read and filled in on the user's own device (Tesseract + pdf.js served from `/ocr`, copied there by `scripts/copy-ocr.mjs` on every build), so the screenshot is never sent to an outside reading service. Always check the number. Files are saved in Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise in the database, and open only for signed-in users of that branch.
+- **Bill type** — *Quotation* (non-GST) prints a **Quotation** (`QTN-<job id>`); *GST* prints a **Tax Invoice** (`INV-<job id>`) with 18% added on top of the entered amount (CGST 9% + SGST 9%). Open it from the job card → *View Quotation / Tax Invoice* → Print / Save as PDF.
 - **Business details on bills** (optional Vercel env vars): `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `BUSINESS_PHONE`, `BUSINESS_GSTIN` (GSTIN prints on GST invoices only).
 - **Automatic WhatsApp receipt** — sent as soon as a payment is added, using the same WhatsApp Cloud API credentials as "order ready" (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`). Create one **Utility** template in Meta WhatsApp Manager:
   - Name: `payment_receipt` (or set `WHATSAPP_RECEIPT_TEMPLATE`), language `English (US)` (or `WHATSAPP_LANG`)
   - Body: `Hello {{1}}, we have received your payment of ₹{{2}} via {{3}} towards order {{4}}. Balance due: ₹{{5}}. Tap below to view your receipt. - NPC New Print Creations`
   - Button: *Visit website* → URL type **Dynamic** → `https://npc-workflow.vercel.app/r/{{1}}`
   - Sample values: Ravi / 500 / Online / J26000123 / 1,500
-  Without these variables nothing breaks: each payment shows a one-tap **Send receipt on WhatsApp** button instead. Receipt links are public but unguessable (random token) and show only that one payment.
+  Without these variables nothing breaks: each payment shows a one-tap **Send receipt on WhatsApp** button instead. Receipt links are public but unguessable (random token) and show that order with its payments up to that receipt. From the second payment on it is a **Consolidated Payment Receipt** listing the earlier payments too.
 
 ## Branches (Branch 1, Branch 2, E-Commerce) and new layout
 

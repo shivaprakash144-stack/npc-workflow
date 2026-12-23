@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { billTotals, balanceOf } from "@/lib/payment";
+import { billTotals, balanceOf, billTypeLabel, isPaid, paymentLabel } from "@/lib/payment";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
@@ -179,8 +179,8 @@ export default function JobsPage() {
       "Order Status": j.order_status,
       "Priority": j.priority || "Normal",
       "Delivery Date": j.delivery_date ? String(j.delivery_date).slice(0, 10) : "",
-      "Payment": (j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Pending",
-      "Bill Type": j.bill_type || "Non-GST",
+      "Payment": paymentLabel(j.payment_status),
+      "Bill Type": billTypeLabel(j.bill_type),
       "Amount (before GST)": j.total_amount ?? "",
       "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).gst,
       "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j.total_amount, j.bill_type).grand,
@@ -280,7 +280,7 @@ export default function JobsPage() {
                 <span style={overdue ? { color: "var(--red)", fontWeight: 700 } : dueToday ? { color: "var(--ink)", fontWeight: 700 } : {}}>
                   Due {j.delivery_date ? String(j.delivery_date).slice(0, 10) : "—"}{overdue ? " · overdue" : dueToday ? " · today" : ""}
                 </span>
-                <span>{(j.payment_status || "").toLowerCase() === "yes" ? "Paid" : "Payment pending"}{(j.payment_status || "").toLowerCase() !== "yes" && j.total_amount != null && j.total_amount !== "" ? ` · Balance ₹${balanceOf(j.total_amount, j.bill_type, j.advance_paid).toLocaleString("en-IN")}` : ""}</span>
+                <span>{paymentLabel(j.payment_status)}{!isPaid(j.payment_status) && j.total_amount != null && j.total_amount !== "" ? ` · Balance ₹${balanceOf(j.total_amount, j.bill_type, j.advance_paid).toLocaleString("en-IN")}` : ""}</span>
               </div>
               {j.updated_at && <div className="row-sub" style={{ marginTop: 4 }}>Last updated {formatStamp(j.updated_at)}</div>}
               <div className="btn-row" style={{ marginTop: 8 }}>
