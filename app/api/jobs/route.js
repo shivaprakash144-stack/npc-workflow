@@ -67,7 +67,7 @@ export async function POST(req) {
         // Optional first payment (advance) entered with the job card
         if ((pay.advance || 0) > 0) {
           try {
-            await recordPayment(q, id, { amount: pay.advance, mode: pay.mode, ref: pay.ref, user: s.user, proofId });
+            await recordPayment(q, id, { amount: pay.advance, mode: pay.mode, ref: pay.ref, note: pay.note, user: s.user, proofId });
           } catch {
             // The job is saved; the payment can be added again from the job card
           }

@@ -39,6 +39,11 @@ export default function PaymentFields({ data, set }) {
             placeholder={mode === "Cheque" ? "Cheque no." : mode === "Online" ? "UPI / bank transaction no." : "Slip no."} />
         </Field>
       )}
+      {mode === "Cash" && (
+        <Field label="Cash remarks (optional)" full>
+          <textarea rows={2} maxLength={200} value={data.payment_note ?? ""} onChange={(e) => set("payment_note", e.target.value)} placeholder="e.g. Received by Ravi at the counter" />
+        </Field>
+      )}
       <Field label="Payment done (automatic)" full><span className={`pill ${statusPill(status)}`}>{status}</span></Field>
       {over && <div className="full alert alert-error">Advance is more than the bill total</div>}
     </>

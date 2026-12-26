@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { businessFor, sessionBranch } from "@/lib/branches";
 import { sql, ensureSchema } from "@/lib/db";
 import { checkNewPayment } from "@/lib/payment";
-import { listPayments, recordPayment, reversePayment } from "@/lib/paymentsServer";
+import { listPayments, recordPayment, reversePayment, saveBill } from "@/lib/paymentsServer";
 import { ownProofId } from "@/lib/proofs";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +56,23 @@ export async function POST(req, { params }) {
       payments: await listPayments(q, params.jobId),
       job: { payment_status: r.status, advance_paid: r.paid, history: r.history },
     });
+  } catch (e) {
+    return NextResponse.json({ error: e.message }, { status: 502 });
+  }
+}
+
+// Save the bill details (total, discount, bill type) on their own.
+export async function PUT(req, { params }) {
+  const g = await guard();
+  if (g.err) return g.err;
+  try {
+    await ensureSchema();
+    const b = await req.json();
+    const q = sql();
+    if (!(await ownJob(q, params.jobId, g.s))) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    const r = await saveBill(q, params.jobId, b, g.s.user);
+    if (r.error) return NextResponse.json({ error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job: { payment_status: r.status, history: r.history } });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });
   }

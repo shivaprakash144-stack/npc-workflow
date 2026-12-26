@@ -106,13 +106,15 @@ npm run dev
 - **Payment screenshot / PDF** — upload a JPEG, PNG or PDF (up to 4 MB) when adding a payment or an advance. The transaction / UTR / cheque number is read and filled in on the user's own device (Tesseract + pdf.js served from `/ocr`, copied there by `scripts/copy-ocr.mjs` on every build), so the screenshot is never sent to an outside reading service. Always check the number. Files are saved in Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise in the database, and open only for signed-in users of that branch.
 - **Bill type** — *Quotation* (non-GST) prints a **Quotation** (`QTN-<job id>`); *GST* prints a **Tax Invoice** (`INV-<job id>`) with 18% added on top of the entered amount (CGST 9% + SGST 9%). Open it from the job card → *View Quotation / Tax Invoice* → Print / Save as PDF.
 - **Discount (optional)** — a ₹ amount on the job card or New job card. It comes off *before* GST, prints on the bill and receipts, has its own column in Excel and the Google Sheet, and every change is logged in Activity.
+- **Bill details save themselves** — bill type, total and discount on a job card are saved as soon as they are changed, so receipts and bills never print old values.
+- **Cash remarks (optional)** — a note box appears for Cash payments. Staff see it on the job card and in Activity; it is not printed on the customer's receipt.
 - **Business details on bills** (optional Vercel env vars): `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `BUSINESS_PHONE`, `BUSINESS_GSTIN` (GSTIN prints on GST invoices only).
 - **Automatic WhatsApp receipt** — sent as soon as a payment is added, using the same WhatsApp Cloud API credentials as "order ready" (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`). Create one **Utility** template in Meta WhatsApp Manager:
   - Name: `payment_receipt` (or set `WHATSAPP_RECEIPT_TEMPLATE`), language `English (US)` (or `WHATSAPP_LANG`)
   - Body: `Hello {{1}}, we have received your payment of ₹{{2}} via {{3}} towards order {{4}}. Balance due: ₹{{5}}. Tap below to view your receipt. - NPC New Print Creations`
   - Button: *Visit website* → URL type **Dynamic** → `https://npc-workflow.vercel.app/r/{{1}}`
   - Sample values: Ravi / 500 / Online / J26000123 / 1,500
-  Without these variables nothing breaks: each payment shows a one-tap **Send receipt on WhatsApp** button instead. Receipt links are public but unguessable (random token) and show that order with its payments up to that receipt. From the second payment on it is a **Consolidated Payment Receipt** listing the earlier payments too.
+  Without these variables nothing breaks: each payment shows a one-tap **Send receipt on WhatsApp** button instead. Receipt links are public but unguessable (random token) and show that order with all its valid payments to date (reversed ones are left out). With two or more payments it is a **Consolidated Payment Receipt**.
 
 ## Branches (Branch 1, Branch 2, E-Commerce) and new layout
 

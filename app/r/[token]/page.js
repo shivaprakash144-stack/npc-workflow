@@ -1,5 +1,5 @@
 // Public receipt page opened from the WhatsApp message button. No login: the long
-// random token in the link is the access key, and it only shows this order's payments up to this receipt.
+// random token in the link is the access key, and it only shows this order's valid payments.
 import BillDocument from "@/components/BillDocument";
 import PrintButton from "@/components/PrintButton";
 import { sql, ensureSchema } from "@/lib/db";
