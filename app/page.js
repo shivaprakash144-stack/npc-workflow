@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback, Suspense } from "react";
-import { billTotals, balanceOf, billTypeLabel, isPaid, paymentLabel } from "@/lib/payment";
+import { paymentLabel } from "@/lib/payment";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
@@ -9,6 +9,9 @@ import { Field, Select } from "@/components/Field";
 import Pie from "@/components/Pie";
 import DateInput from "@/components/DateInput";
 import DateFilterActions from "@/components/DateFilterActions";
+import { billColumns, fetchPaymentsByJob, paymentRows } from "@/lib/paymentReport";
+import { downloadRowsAsExcel } from "@/lib/exportExcel";
+import { useReturnScroll, useReturnState } from "@/lib/nav";
 import { ORDER_STATUS, WORK_TYPES, MACHINE_TYPES } from "@/lib/options";
 import { stagePill, stageColorVar, formatStamp, dayIST } from "@/lib/status";
 
@@ -35,18 +38,24 @@ function Dashboard() {
   const [jobs, setJobs] = useState(null);
   const [enquiries, setEnquiries] = useState([]);
   const [error, setError] = useState("");
-  const [drill, setDrill] = useState(null);
-  const [rf, setRf] = useState({ from: "", to: "", machine: "", work: "", status: "All", source: "All" });
-  const [rPage, setRPage] = useState(1);
+  const [drill, setDrill] = useReturnState("dash-list", null);
+  const [rf, setRf] = useReturnState("dash-report", { from: "", to: "", machine: "", work: "", status: "All", source: "All" });
+  const [rPage, setRPage] = useReturnState("dash-page", 1);
+  const returning = useReturnScroll(!!jobs);
   const searchParams = useSearchParams();
   // Reports open only via the ☰ menu (link to /?reports=1)
   const showReports = searchParams.get("reports") === "1";
 
   useEffect(() => {
-    if (showReports) {
+    if (showReports && !returning) {
       setTimeout(() => document.getElementById("reports")?.scrollIntoView({ behavior: "smooth" }), 150);
     }
-  }, [showReports]);
+  }, [showReports, returning]);
+
+  function changeRf(patch) {
+    setRf((f) => ({ ...f, ...patch }));
+    setRPage(1);
+  }
 
   function closeReports() {
     router.replace("/");
@@ -143,12 +152,11 @@ function Dashboard() {
     return list;
   }, [jobs, rf]);
 
-  useEffect(() => { setRPage(1); }, [rf]);
   const R_PER = 50;
   const rPages = Math.max(1, Math.ceil(reportRows.length / R_PER));
   const rRows = reportRows.slice((rPage - 1) * R_PER, rPage * R_PER);
 
-  function jobToRow(j) {
+  function jobToRow(j, list) {
     return {
       "Job ID": j.job_id,
       "Order Date": (j.order_date || "").slice(0, 10),
@@ -168,15 +176,7 @@ function Dashboard() {
       "Priority": j.priority,
       "Delivery Date": j.delivery_date ? String(j.delivery_date).slice(0, 10) : "",
       "Payment": j.payment_status,
-      "Bill Type": billTypeLabel(j.bill_type),
-      "Amount (before GST)": j.total_amount ?? "",
-      "Discount": Number(j.discount) || "",
-      "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j).gst,
-      "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j).grand,
-      "Received": j.advance_paid ?? "",
-      "Balance": j.total_amount == null || j.total_amount === "" ? "" : balanceOf(j, j.advance_paid),
-      "Payment Mode(s)": j.payment_mode || "",
-      "Transaction / Cheque No(s)": j.payment_ref || "",
+      ...billColumns(j, list),
       "Google Review": st(j.order_status) === "delivered" ? (j.review_done ? "Done" : "Pending") : "",
       "Cancel Reason": j.cancel_reason || "",
       "Last Updated": j.updated_at ? formatStamp(j.updated_at) : "",
@@ -185,20 +185,13 @@ function Dashboard() {
   }
 
   async function downloadExcel(rows, name) {
-    const XLSX = await import("xlsx");
-    const ws = XLSX.utils.json_to_sheet(rows.map(jobToRow));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Jobs");
-    const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-    const blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${name}-${new Date().toISOString().slice(0, 10)}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    setError("");
+    try {
+      const byJob = await fetchPaymentsByJob();
+      await downloadRowsAsExcel(rows.map((j) => jobToRow(j, byJob.get(j.job_id))), "Jobs", name, [{ name: "Payments", rows: paymentRows(rows, byJob) }]);
+    } catch (e) {
+      setError(e.message || "Could not prepare the Excel report");
+    }
   }
 
   return (
@@ -303,18 +296,18 @@ function Dashboard() {
             </div>
             <div className="section-card" style={{ marginTop: 10 }}>
               <div className="form-grid">
-                <Field label="From date"><DateInput value={rf.from} onChange={(v) => setRf((f) => ({ ...f, from: v }))} /></Field>
-                <Field label="To date"><DateInput value={rf.to} onChange={(v) => setRf((f) => ({ ...f, to: v }))} /></Field>
+                <Field label="From date"><DateInput value={rf.from} onChange={(v) => changeRf({ from: v })} /></Field>
+                <Field label="To date"><DateInput value={rf.to} onChange={(v) => changeRf({ to: v })} /></Field>
                 <DateFilterActions
                   hasDates={!!(rf.from || rf.to)}
-                  onClear={() => setRf((f) => ({ ...f, from: "", to: "" }))}
+                  onClear={() => changeRf({ from: "", to: "" })}
                   onDownload={() => downloadExcel(reportRows, "NPC-Report")}
                   canDownload={!!rf.from && reportRows.length > 0}
                 />
-                <Field label="Machine type"><Select value={rf.machine} onChange={(v) => setRf((f) => ({ ...f, machine: v }))} options={MACHINE_TYPES} /></Field>
-                <Field label="Work type"><Select value={rf.work} onChange={(v) => setRf((f) => ({ ...f, work: v }))} options={WORK_TYPES} /></Field>
-                <Field label="Order status" full><Select value={rf.status} onChange={(v) => setRf((f) => ({ ...f, status: v }))} options={["All", ...ORDER_STATUS]} /></Field>
-                <Field label="Source" full><Select value={rf.source} onChange={(v) => setRf((f) => ({ ...f, source: v }))} options={["All", "From Enquiry", "Direct Entry"]} /></Field>
+                <Field label="Machine type"><Select value={rf.machine} onChange={(v) => changeRf({ machine: v })} options={MACHINE_TYPES} /></Field>
+                <Field label="Work type"><Select value={rf.work} onChange={(v) => changeRf({ work: v })} options={WORK_TYPES} /></Field>
+                <Field label="Order status" full><Select value={rf.status} onChange={(v) => changeRf({ status: v })} options={["All", ...ORDER_STATUS]} /></Field>
+                <Field label="Source" full><Select value={rf.source} onChange={(v) => changeRf({ source: v })} options={["All", "From Enquiry", "Direct Entry"]} /></Field>
               </div>
               {!rf.from ? (
                 <div className="empty" style={{ marginTop: 12 }}>Select a From date (and To date) above to view the job report.</div>

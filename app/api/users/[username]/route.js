@@ -47,6 +47,9 @@ export async function PATCH(req, { params }) {
     if (b.role !== undefined) {
       const role = ROLES.includes(b.role) ? b.role : current.role;
       await q`UPDATE users SET role=${role}, updated_at=now() WHERE username=${username}`;
+      if (role !== current.role) {
+        await q`INSERT INTO sessions (username, token_id, created_at) VALUES (${username}, 'revoked', now()) ON CONFLICT (username) DO UPDATE SET token_id='revoked'`; // sign in again with the new access
+      }
     }
     if (b.branch !== undefined && BRANCH_IDS.includes(b.branch)) {
       await q`UPDATE users SET branch=${b.branch}, updated_at=now() WHERE username=${username}`;

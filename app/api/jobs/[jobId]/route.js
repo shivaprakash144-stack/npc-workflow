@@ -96,7 +96,7 @@ export async function PATCH(req, { params }) {
     const invQty = wantCancelled ? 0 : parseQty(b.quantity !== undefined ? b.quantity : oldJ.quantity);
     let invApplied = { itemId: toItemId(oldJ.inv_applied_item_id), qty: Number(oldJ.inv_applied_qty) || 0 };
     try {
-      const r = await reconcileJobStock(q, invApplied, { itemId: invItemId, qty: invQty });
+      const r = await reconcileJobStock(q, invApplied, { itemId: invItemId, qty: invQty }, { jobId: params.jobId, user: s.user });
       invApplied = r.applied;
       for (const t of r.entries) history.push(entry("system", t));
     } catch {

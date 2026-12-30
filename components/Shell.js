@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { hasPreviousPage, recordPage } from "@/lib/nav";
 import { BRANCHES, branchName, canSeeAllBranches } from "@/lib/branches";
 
 const ICONS = {
@@ -64,6 +65,15 @@ export default function Shell({ title, children, back }) {
   useEffect(() => {
     setMe({ role: readCookie("npc_role") || "staff", user: readCookie("npc_user"), branch: readCookie("npc_branch") || "b1" });
   }, []);
+
+  useEffect(() => { recordPage(pathname); }, [pathname]);
+
+  // Back goes to wherever this page was opened from; "back" is the fallback for a direct link.
+  function goBack(e) {
+    if (!hasPreviousPage(pathname)) return;
+    e.preventDefault();
+    router.back();
+  }
 
   // Read-only accounts: flag the page so CSS hides/locks every edit control
   // (the server independently rejects all writes for this role).
@@ -188,7 +198,7 @@ export default function Shell({ title, children, back }) {
         <div className="topbar-inner">
           <div className="tb-left">
             {back ? (
-              <Link href={back} className="icon-btn" aria-label="Back"><Icon name="back" /></Link>
+              <Link href={back} className="icon-btn" aria-label="Back" onClick={goBack}><Icon name="back" /></Link>
             ) : showMenu ? (
               <button type="button" className="icon-btn mobile-only" aria-label="Open menu" onClick={() => setMenuOpen(true)}><Icon name="menu" /></button>
             ) : null}

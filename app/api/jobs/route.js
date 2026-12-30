@@ -57,7 +57,7 @@ export async function POST(req) {
         // Take the job's quantity out of the chosen inventory item
         if (invItemId) {
           try {
-            const r = await reconcileJobStock(q, { itemId: null, qty: 0 }, { itemId: invItemId, qty: parseQty(b.quantity) });
+            const r = await reconcileJobStock(q, { itemId: null, qty: 0 }, { itemId: invItemId, qty: parseQty(b.quantity) }, { jobId: id, user: s.user });
             for (const t of r.entries) historyList.push(entry("system", t));
             await q`UPDATE jobs SET inv_applied_item_id=${r.applied.itemId}, inv_applied_qty=${r.applied.qty}, history=${JSON.stringify(historyList)} WHERE job_id=${id}`;
           } catch {

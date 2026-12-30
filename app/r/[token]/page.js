@@ -2,6 +2,7 @@
 // random token in the link is the access key, and it only shows this order's valid payments.
 import BillDocument from "@/components/BillDocument";
 import PrintButton from "@/components/PrintButton";
+import RefreshOnReturn from "@/components/RefreshOnReturn";
 import { sql, ensureSchema } from "@/lib/db";
 import { businessFor } from "@/lib/branches";
 
@@ -31,6 +32,7 @@ export default async function ReceiptPage({ params }) {
         ? <>
             <BillDocument kind="receipt" job={job} payment={payment} payments={payments} business={business} />
             <PrintButton />
+            <RefreshOnReturn />
           </>
         : <p style={{ textAlign: "center", marginTop: 60 }}>This receipt link is not valid.</p>}
     </main>

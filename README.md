@@ -107,7 +107,8 @@ npm run dev
 - **Bill type** — *Quotation* (non-GST) prints a **Quotation** (`QTN-<job id>`); *GST* prints a **Tax Invoice** (`INV-<job id>`) with 18% added on top of the entered amount (CGST 9% + SGST 9%). Open it from the job card → *View Quotation / Tax Invoice* → Print / Save as PDF.
 - **Discount (optional)** — a ₹ amount on the job card or New job card. It comes off *before* GST, prints on the bill and receipts, has its own column in Excel and the Google Sheet, and every change is logged in Activity.
 - **Bill details save themselves** — bill type, total and discount on a job card are saved as soon as they are changed, so receipts and bills never print old values.
-- **Cash remarks (optional)** — a note box appears for Cash payments. Staff see it on the job card and in Activity; it is not printed on the customer's receipt.
+- **Payment remarks (optional)** — a note box for every mode of payment. Staff see it on the job card, in Activity and in Excel; it is not printed on the customer's invoice or receipt.
+- **Payments in Excel** — job reports have an *All Payments Received* column and a second *Payments* sheet with one row per payment (earlier and reversed ones included).
 - **Business details on bills** (optional Vercel env vars): `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `BUSINESS_PHONE`, `BUSINESS_GSTIN` (GSTIN prints on GST invoices only).
 - **Automatic WhatsApp receipt** — sent as soon as a payment is added, using the same WhatsApp Cloud API credentials as "order ready" (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`). Create one **Utility** template in Meta WhatsApp Manager:
   - Name: `payment_receipt` (or set `WHATSAPP_RECEIPT_TEMPLATE`), language `English (US)` (or `WHATSAPP_LANG`)
@@ -121,6 +122,7 @@ npm run dev
 - **Opening page** shows three cards — Branch 1, Branch 2, E-Commerce. Tap one, then sign in.
 - **Every job, enquiry and customer belongs to one branch.** Users only ever see their own branch's data (enforced on the server for every request). All data that existed before this change is Branch 1.
 - **Inventory is shared** by all three branches.
+- **Inventory reverse** — admin / manager can take out stock that was entered wrongly (quantity + reason). Every stock change is kept in `inventory_log` and appears in History and the stock report.
 - **Who can open which branch:** Owner (admin) and Read-only logins can open any branch and switch with the branch switcher in the header / sidebar. Manager, Staff and Production logins belong to one branch; signing in on another branch is refused.
 - **Logins:** Menu → User accounts → pick a Branch for each login. Moving a login to another branch (or deactivating it) signs it out immediately. All existing logins are Branch 1. `STAFF_USERS` also accepts a 4th part: `user:pass:role:b2` (`b1`, `b2`, `ec`).
 - **IDs per branch:** Branch 1 keeps `J26000001` / `E26000001`; Branch 2 `J26B2000001` / `E26B2000001`; E-Commerce `J26EC000001` / `E26EC000001` — each counts from 1. Customer IDs stay shared (`C000001`).

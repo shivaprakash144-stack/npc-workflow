@@ -1,5 +1,5 @@
 import { billTotals, billTitle, inr, balanceOf, activePayments, sumPaid } from "@/lib/payment";
-import { formatStamp } from "@/lib/status";
+import { formatDay, formatStamp } from "@/lib/status";
 
 const box = { border: "1px solid #d9d6cc", borderRadius: 10, padding: 16, background: "#fff", color: "#17171c", maxWidth: 760, margin: "0 auto", fontSize: 14, lineHeight: 1.55 };
 const row = { display: "flex", justifyContent: "space-between", gap: 12 };
@@ -85,7 +85,7 @@ export default function BillDocument({ kind = "bill", job, payments: allPayments
           {payment.ref ? <div style={row}><span>{payment.mode === "Cheque" ? "Cheque number" : "Transaction number"}</span><b>{payment.ref}</b></div> : null}
         </div>
       )}
-      <div style={{ maxWidth: 320, marginLeft: "auto", marginTop: 10 }}>
+      <div style={{ maxWidth: 340, marginLeft: "auto", marginTop: 10 }}>
         {t.discount > 0 && <>
           <div style={row}><span>Amount</span><span>{inr(t.list)}</span></div>
           <div style={row}><span>Discount</span><span>− {inr(t.discount)}</span></div>
@@ -96,24 +96,27 @@ export default function BillDocument({ kind = "bill", job, payments: allPayments
           <div style={row}><span>SGST 9%</span><span>{inr(t.sgst)}</span></div>
           <div style={{ ...row, borderTop: "1px solid #17171c", marginTop: 4, paddingTop: 4 }}><b>Grand total</b><b>{inr(t.grand)}</b></div>
         </>}
-        <div style={row}><span>{isReceipt ? "Total received" : "Received"}</span><span>{inr(paid)}</span></div>
+        {payments.map((p, i) => (
+          <div key={p.id} style={row}><span>Payment {i + 1} · {formatDay(p.paid_at)} · {p.mode || "—"}</span><span>{inr(p.amount)}</span></div>
+        ))}
+        <div style={{ ...row, borderTop: payments.length ? "1px solid #e6e3da" : 0 }}><span>Total received</span><b>{inr(paid)}</b></div>
         <div style={{ ...row, fontWeight: 800 }}><span>Balance due</span><span>{t.list > 0 ? inr(balance) : "—"}</span></div>
       </div>
 
       {payments.length > 0 && (
         <>
           <div style={{ fontWeight: 700, marginTop: 16 }}>Payments received</div>
-          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 4 }}>
-            <thead><tr><th style={th}>Date</th><th style={th}>Receipt</th><th style={th}>Mode</th><th style={th}>Txn / Cheque no.</th><th style={{ ...th, textAlign: "right" }}>Amount</th></tr></thead>
+          <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", marginTop: 4 }}>
+            <thead><tr><th style={th}>No.</th><th style={th}>Date</th><th style={{ ...th, textAlign: "right" }}>Amount</th><th style={th}>Mode</th><th style={th}>Txn / Cheque no.</th><th style={th}>Receipt</th></tr></thead>
             <tbody>
-              {payments.map((p) => (
+              {payments.map((p, i) => (
                 <tr key={p.id} style={isReceipt && p.id === payment.id ? { fontWeight: 700 } : undefined}>
-                  <td style={td}>{formatStamp(p.paid_at)}</td><td style={td}>{p.receipt_no}</td><td style={td}>{p.mode}</td>
-                  <td style={td}>{p.ref || "—"}</td><td style={{ ...td, textAlign: "right" }}>{inr(p.amount)}</td>
+                  <td style={td}>{i + 1}</td><td style={{ ...td, whiteSpace: "nowrap" }}>{formatDay(p.paid_at)}</td><td style={{ ...td, textAlign: "right" }}>{inr(p.amount)}</td><td style={td}>{p.mode}</td>
+                  <td style={td}>{p.ref || "—"}</td><td style={{ ...td, whiteSpace: "nowrap" }}>{p.receipt_no}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </>
       )}
 

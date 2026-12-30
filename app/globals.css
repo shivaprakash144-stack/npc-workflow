@@ -374,6 +374,8 @@ main[data-lock] [role="button"] {
   body { background: #fff !important; }
   .shell { padding: 0 !important; margin: 0 !important; max-width: none !important; }
   .bill-doc { border: 0 !important; max-width: none !important; }
+  .bill-doc div { overflow: visible !important; }
+  .bill-doc tr { break-inside: avoid; }
 }
 
 /* =====================================================================

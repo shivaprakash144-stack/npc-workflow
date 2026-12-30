@@ -45,7 +45,11 @@ export async function POST(req) {
     if (dup.length) {
       return NextResponse.json({ error: "That material and size already exists — edit it to change the quantity" }, { status: 409 });
     }
-    const rows = await q`INSERT INTO inventory (material, size, quantity) VALUES (${material}, ${size}, ${Number(qtyRaw)}) RETURNING id, material, size, quantity, updated_at`;
+    const rows = await q`WITH i AS (
+        INSERT INTO inventory (material, size, quantity) VALUES (${material}, ${size}, ${Number(qtyRaw)}) RETURNING id, material, size, quantity, updated_at
+      ), l AS (
+        INSERT INTO inventory_log (item_id, material, size, kind, change, balance, by_user) SELECT id, material, size, 'Added', quantity, quantity, ${g.s.user} FROM i
+      ) SELECT * FROM i`;
     return NextResponse.json({ ok: true, item: shape(rows[0]) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });

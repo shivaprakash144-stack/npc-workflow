@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { billTotals, balanceOf, billTypeLabel, isPaid, paymentLabel } from "@/lib/payment";
+import { balanceOf, isPaid, paymentLabel } from "@/lib/payment";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import DateInput from "@/components/DateInput";
 import DateFilterActions from "@/components/DateFilterActions";
 import { downloadRowsAsExcel } from "@/lib/exportExcel";
+import { billColumns, fetchPaymentsByJob, paymentRows } from "@/lib/paymentReport";
+import { useReturnScroll } from "@/lib/nav";
 import { ORDER_STATUS, DESIGNERS } from "@/lib/options";
 import { stagePill, formatStamp, dayIST } from "@/lib/status";
 
@@ -58,6 +60,7 @@ export default function JobsPage() {
   const [page, setPage] = useState(saved?.page ?? 1);
   const [busyId, setBusyId] = useState("");
   const [hydrated, setHydrated] = useState(false);
+  useReturnScroll(!!jobs);
   useEffect(() => { setHydrated(true); }, []);
   useEffect(() => {
     if (!hydrated) return;
@@ -160,6 +163,9 @@ export default function JobsPage() {
 
   // Excel export of exactly what the filters/chip currently show (all pages)
   async function exportExcel() {
+    setError("");
+    let byJob;
+    try { byJob = await fetchPaymentsByJob(); } catch (e) { return setError(e.message); }
     const rows = filtered.map((j) => ({
       "Job ID": j.job_id,
       "Order Date": (j.order_date || "").slice(0, 10),
@@ -181,21 +187,13 @@ export default function JobsPage() {
       "Priority": j.priority || "Normal",
       "Delivery Date": j.delivery_date ? String(j.delivery_date).slice(0, 10) : "",
       "Payment": paymentLabel(j.payment_status),
-      "Bill Type": billTypeLabel(j.bill_type),
-      "Amount (before GST)": j.total_amount ?? "",
-      "Discount": Number(j.discount) || "",
-      "GST 18%": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j).gst,
-      "Bill Total": j.total_amount == null || j.total_amount === "" ? "" : billTotals(j).grand,
-      "Received": j.advance_paid ?? "",
-      "Balance": j.total_amount == null || j.total_amount === "" ? "" : balanceOf(j, j.advance_paid),
-      "Payment Mode(s)": j.payment_mode || "",
-      "Transaction / Cheque No(s)": j.payment_ref || "",
+      ...billColumns(j, byJob.get(j.job_id)),
       "Google Review": j.order_status === "Delivered" ? (j.review_done ? "Done" : "Pending") : "",
       "Cancel Reason": j.cancel_reason || "",
       "Last Updated": j.updated_at ? formatStamp(j.updated_at) : "",
       "Notes": j.notes || "",
     }));
-    await downloadRowsAsExcel(rows, "Jobs", "NPC-Jobs");
+    await downloadRowsAsExcel(rows, "Jobs", "NPC-Jobs", [{ name: "Payments", rows: paymentRows(filtered, byJob) }]);
   }
 
   // ✓ Complete (same as Production page): marks production Ready + complete

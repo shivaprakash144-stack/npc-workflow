@@ -15,7 +15,7 @@ export default function BillPage() {
   const [gstin, setGstin] = useState("");
 
   useEffect(() => {
-    (async () => {
+    const load = async () => {
       const [jr, pr] = await Promise.all([
         fetch(`/api/jobs/${encodeURIComponent(jobId)}`, { cache: "no-store" }),
         fetch(`/api/jobs/${encodeURIComponent(jobId)}/payments`, { cache: "no-store" }),
@@ -24,7 +24,12 @@ export default function BillPage() {
       if (!jr.ok) return setJob(null);
       setJob((await jr.json()).job);
       if (pr.ok) { const d = await pr.json(); setPayments(d.payments || []); setBusiness(d.business || {}); }
-    })();
+    };
+    load();
+    // Left open in a tab: pick up new payments and bill changes when looked at again
+    const f = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
   }, [jobId, router]);
 
   return (

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
+import { useReturnScroll, useReturnState } from "@/lib/nav";
 import { paymentLabel } from "@/lib/payment";
 import { stagePill, formatStamp } from "@/lib/status";
 
@@ -21,9 +22,11 @@ export default function CustomersPage() {
   const [jobs, setJobs] = useState(null);
   const [enquiries, setEnquiries] = useState([]);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState(null); // mobile of the open customer
+  const [query, setQuery] = useReturnState("cust-query", "");
+  const [page, setPage] = useReturnState("cust-page", 1);
+  const [selected, setSelected] = useReturnState("cust-open", null); // mobile of the open customer
+
+  useReturnScroll(!!jobs);
 
   const load = useCallback(async () => {
     try {
@@ -98,7 +101,6 @@ export default function CustomersPage() {
     return customers.filter((c) => (c.name || "").toLowerCase().includes(q) || c.mobile.includes(q) || (qd.length >= 4 && c.mobile.includes(qd)));
   }, [customers, query]);
 
-  useEffect(() => { setPage(1); }, [query]);
   const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const pageRows = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
@@ -176,7 +178,7 @@ export default function CustomersPage() {
         <section className="section">
           <div className="search-wrap">
             <span className="search-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></span>
-            <input className="search-input" placeholder="Search by name or mobile" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="search-input" placeholder="Search by name or mobile" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
           </div>
           <p className="muted" style={{ marginTop: 8 }}>{filtered.length} customer{filtered.length === 1 ? "" : "s"} · tap a customer to see all their orders</p>
 

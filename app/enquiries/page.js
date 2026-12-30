@@ -9,6 +9,7 @@ import ProductCategoryType from "@/components/ProductCategoryType";
 import DateInput from "@/components/DateInput";
 import DateFilterActions from "@/components/DateFilterActions";
 import { downloadRowsAsExcel } from "@/lib/exportExcel";
+import { useReturnScroll } from "@/lib/nav";
 import { ENQUIRY_STATUS, YES_NO, DESIGNERS, PRIORITY, ENQUIRY_MODE } from "@/lib/options";
 import { formatStamp } from "@/lib/status";
 
@@ -53,6 +54,7 @@ export default function EnquiriesPage() {
   const [prio, setPrio] = useState(saved?.prio ?? "All");
   const [page, setPage] = useState(saved?.page ?? 1);
   const [hydrated, setHydrated] = useState(false);
+  useReturnScroll(!!list);
 
   useEffect(() => {
     setHydrated(true);

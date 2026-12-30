@@ -223,11 +223,9 @@ export default function PaymentSection({ job, jobId, set, role, onJobPatch }) {
               placeholder={form.mode === "Cheque" ? "Cheque no." : form.mode === "Online" ? "UPI / bank transaction no." : "Slip no."} />
           </Field>
         )}
-        {form.mode === "Cash" && (
-          <Field label="Cash remarks (optional)" full>
-            <textarea rows={2} maxLength={200} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} placeholder="e.g. Received by Ravi at the counter" />
-          </Field>
-        )}
+        <Field label="Payment remarks (optional)" full>
+          <textarea rows={2} maxLength={200} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} placeholder="e.g. Received by Ravi at the counter" />
+        </Field>
       </div>
       {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
       {note && <div className="alert" style={{ marginTop: 10 }}>{note}</div>}
