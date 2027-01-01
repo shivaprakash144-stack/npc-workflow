@@ -2,7 +2,8 @@
 
 import React from "react";
 import { Field, SelectWithOther, MultiSelect } from "@/components/Field";
-import { MACHINE_TYPES, workTypesForMachine } from "@/lib/machines";
+import { workTypesForMachine } from "@/lib/machines";
+import { useMachines } from "@/lib/useMachines";
 import { WORK_TYPES } from "@/lib/options";
 
 function parseList(s) {
@@ -51,6 +52,8 @@ function emitChange(rows, onChange) {
 export default function MachineWorkType({ machineValue, workTypeValue, onChange }) {
   const [rows, setRows] = React.useState(() => buildRows(machineValue, workTypeValue));
 
+  const machines = useMachines();
+
   function update(next) {
     setRows(next);
     emitChange(next, onChange);
@@ -87,9 +90,10 @@ export default function MachineWorkType({ machineValue, workTypeValue, onChange 
             <div className="form-grid">
               <Field label={`Machine type${rows.length > 1 ? ` #${i + 1}` : ""}`}>
                 <SelectWithOther
+                  key={machines.length} // a machine added in Inventory stops being "Other" once the list arrives
                   value={row.machine}
                   onChange={(v) => setMachine(i, v)}
-                  options={["", ...MACHINE_TYPES.filter((m) => m !== "Other")]}
+                  options={["", ...machines]}
                   placeholder="Type the machine name"
                 />
               </Field>

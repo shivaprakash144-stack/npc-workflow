@@ -122,6 +122,7 @@ npm run dev
 - **Opening page** shows three cards — Branch 1, Branch 2, E-Commerce. Tap one, then sign in.
 - **Every job, enquiry and customer belongs to one branch.** Users only ever see their own branch's data (enforced on the server for every request). All data that existed before this change is Branch 1.
 - **Inventory is shared** by all three branches.
+- **Inventory by machine** — stock sits under each machine from the Production list (`lib/machines.js`): Material, Size, Quantity. Admin / manager can add more machines on the Inventory page; they also appear in the Production machine dropdown. Stock entered before this stays under *Not linked to a machine* until a machine is chosen with Edit.
 - **Inventory reverse** — admin / manager can take out stock that was entered wrongly (quantity + reason). Every stock change is kept in `inventory_log` and appears in History and the stock report.
 - **Who can open which branch:** Owner (admin) and Read-only logins can open any branch and switch with the branch switcher in the header / sidebar. Manager, Staff and Production logins belong to one branch; signing in on another branch is refused.
 - **Logins:** Menu → User accounts → pick a Branch for each login. Moving a login to another branch (or deactivating it) signs it out immediately. All existing logins are Branch 1. `STAFF_USERS` also accepts a 4th part: `user:pass:role:b2` (`b1`, `b2`, `ec`).

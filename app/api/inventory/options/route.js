@@ -14,8 +14,8 @@ export async function GET() {
   try {
     await ensureSchema();
     const q = sql();
-    const rows = await q`SELECT id, material, size, quantity FROM inventory ORDER BY lower(material), lower(size)`;
-    return NextResponse.json({ items: rows.map((r) => ({ id: r.id, material: r.material, size: r.size, quantity: Number(r.quantity) })) });
+    const rows = await q`SELECT id, machine, material, size, quantity FROM inventory ORDER BY lower(material), lower(size)`;
+    return NextResponse.json({ items: rows.map((r) => ({ id: r.id, machine: r.machine, material: r.material, size: r.size, quantity: Number(r.quantity) })) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });
   }

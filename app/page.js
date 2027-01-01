@@ -12,7 +12,8 @@ import DateFilterActions from "@/components/DateFilterActions";
 import { billColumns, fetchPaymentsByJob, paymentRows } from "@/lib/paymentReport";
 import { downloadRowsAsExcel } from "@/lib/exportExcel";
 import { useReturnScroll, useReturnState } from "@/lib/nav";
-import { ORDER_STATUS, WORK_TYPES, MACHINE_TYPES } from "@/lib/options";
+import { useMachines } from "@/lib/useMachines";
+import { ORDER_STATUS, WORK_TYPES } from "@/lib/options";
 import { stagePill, stageColorVar, formatStamp, dayIST } from "@/lib/status";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -35,6 +36,7 @@ const DRILLS = {
 
 function Dashboard() {
   const router = useRouter();
+  const machines = useMachines();
   const [jobs, setJobs] = useState(null);
   const [enquiries, setEnquiries] = useState([]);
   const [error, setError] = useState("");
@@ -304,7 +306,7 @@ function Dashboard() {
                   onDownload={() => downloadExcel(reportRows, "NPC-Report")}
                   canDownload={!!rf.from && reportRows.length > 0}
                 />
-                <Field label="Machine type"><Select value={rf.machine} onChange={(v) => changeRf({ machine: v })} options={MACHINE_TYPES} /></Field>
+                <Field label="Machine type"><Select value={rf.machine} onChange={(v) => changeRf({ machine: v })} options={["", ...machines]} /></Field>
                 <Field label="Work type"><Select value={rf.work} onChange={(v) => changeRf({ work: v })} options={WORK_TYPES} /></Field>
                 <Field label="Order status" full><Select value={rf.status} onChange={(v) => changeRf({ status: v })} options={["All", ...ORDER_STATUS]} /></Field>
                 <Field label="Source" full><Select value={rf.source} onChange={(v) => changeRf({ source: v })} options={["All", "From Enquiry", "Direct Entry"]} /></Field>

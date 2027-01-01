@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { sql, ensureSchema } from "@/lib/db";
+import { findMachine } from "@/lib/machinesServer";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ async function guard(readOnlyOk = false) {
   return { s };
 }
 
-const shape = (r) => ({ id: r.id, material: r.material, size: r.size, quantity: Number(r.quantity), updated_at: r.updated_at });
+const shape = (r) => ({ id: r.id, machine: r.machine, material: r.material, size: r.size, quantity: Number(r.quantity), updated_at: r.updated_at });
 
 export async function GET() {
   const g = await guard(true); // viewer (read-only) may look, never change
@@ -20,7 +21,7 @@ export async function GET() {
   try {
     await ensureSchema();
     const q = sql();
-    const rows = await q`SELECT id, material, size, quantity, updated_at FROM inventory ORDER BY lower(material), lower(size)`;
+    const rows = await q`SELECT id, machine, material, size, quantity, updated_at FROM inventory ORDER BY lower(material), lower(size)`;
     return NextResponse.json({ items: rows.map(shape) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 502 });
@@ -41,12 +42,14 @@ export async function POST(req) {
       return NextResponse.json({ error: "Quantity is required (a number, 0 or more)" }, { status: 400 });
     }
     const q = sql();
-    const dup = await q`SELECT id FROM inventory WHERE lower(material)=lower(${material}) AND lower(size)=lower(${size})`;
+    const machine = await findMachine(q, b.machine);
+    if (!machine) return NextResponse.json({ error: "Select the machine" }, { status: 400 });
+    const dup = await q`SELECT id FROM inventory WHERE lower(machine)=lower(${machine}) AND lower(material)=lower(${material}) AND lower(size)=lower(${size})`;
     if (dup.length) {
-      return NextResponse.json({ error: "That material and size already exists — edit it to change the quantity" }, { status: 409 });
+      return NextResponse.json({ error: "That material and size is already under this machine — use “Add quantity” on it" }, { status: 409 });
     }
     const rows = await q`WITH i AS (
-        INSERT INTO inventory (material, size, quantity) VALUES (${material}, ${size}, ${Number(qtyRaw)}) RETURNING id, material, size, quantity, updated_at
+        INSERT INTO inventory (machine, material, size, quantity) VALUES (${machine}, ${material}, ${size}, ${Number(qtyRaw)}) RETURNING id, machine, material, size, quantity, updated_at
       ), l AS (
         INSERT INTO inventory_log (item_id, material, size, kind, change, balance, by_user) SELECT id, material, size, 'Added', quantity, quantity, ${g.s.user} FROM i
       ) SELECT * FROM i`;

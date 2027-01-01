@@ -682,3 +682,8 @@ button.stat-card:hover { box-shadow: var(--shadow-hover); border-color: var(--li
   .sidenav { display: none !important; }
   .shell { margin-left: 0 !important; }
 }
+
+/* Inventory: machine block header */
+.inv-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.inv-head .pill { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 560px) { .inv-actions { display: grid; grid-template-columns: 1fr 1fr; } }
